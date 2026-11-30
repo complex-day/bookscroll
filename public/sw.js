@@ -1,9 +1,18 @@
-const CACHE_NAME = 'bookscroll-shell-v1';
-const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const CACHE_NAME = 'bookscroll-shell-v2';
+
+function getAppShellUrls() {
+  const scope = self.registration.scope;
+  return [
+    new URL('./', scope).toString(),
+    new URL('./index.html', scope).toString(),
+    new URL('./manifest.webmanifest', scope).toString(),
+    new URL('./icon.svg', scope).toString(),
+  ];
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL_URLS)),
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(getAppShellUrls())),
   );
   self.skipWaiting();
 });
@@ -28,16 +37,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network-first with offline cache fallback to index.html.
+  const indexUrl = new URL('./index.html', self.registration.scope).toString();
+
+  // Navigation requests: network-first with offline cache fallback to scoped index.html.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          caches.open(CACHE_NAME).then((cache) => cache.put(indexUrl, copy));
           return response;
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(() => caches.match(indexUrl)),
     );
     return;
   }
