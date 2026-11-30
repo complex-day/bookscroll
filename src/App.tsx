@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Flame, Moon, Sparkles, Sun, Type, Upload } from 'lucide-react';
+import { createStarterBook } from './data/starterBook';
+import {
+  ensurePersistentStorage,
+  getAllBooks,
+  getBookCards,
+  saveBookWithCards,
+  updateBookProgress,
+} from './storage/db';
 import { applyThemeToDocument, loadPrefs, savePrefs } from './storage/prefs';
-import type { UserPrefs } from './types';
+import type { Book, ScrollCard, UserPrefs } from './types';
 import {
   cycleFontSize,
   cycleTheme,
@@ -10,40 +18,72 @@ import {
   THEME_LABEL,
 } from './utils/themeTokens';
 
-const PREVIEW_CARDS = [
-  {
-    id: 'preview-1',
-    chapter: 'Welcome to Bookscroll',
-    text: 'Every time you wait for an AI agent, build, or deploy, your thumb reaches for a feed. Bookscroll turns that exact muscle memory into bite-sized book reading — one calm, focused card at a time.',
-    wordCount: 35,
-  },
-  {
-    id: 'preview-2',
-    chapter: 'Zero-Friction Design',
-    text: 'No login walls. No overwhelming 400-word pages. Your books stay local on your phone, split cleanly at sentence boundaries so you never lose the thread.',
-    wordCount: 25,
-  },
-];
-
 export function App() {
   const [prefs, setPrefs] = useState<UserPrefs>(() => loadPrefs());
+  const [activeBook, setActiveBook] = useState<Book | null>(null);
+  const [allCards, setAllCards] = useState<ScrollCard[]>([]);
   const [cardIndex, setCardIndex] = useState(0);
+  const [isReady, setIsReady] = useState(false);
+  const feedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     applyThemeToDocument(prefs.theme);
   }, [prefs.theme]);
 
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === 'bookscroll:prefs') {
-        const next = loadPrefs();
-        setPrefs(next);
-        applyThemeToDocument(next.theme);
+    let cancelled = false;
+
+    async function bootstrap() {
+      await ensurePersistentStorage();
+
+      let books = await getAllBooks();
+      if (books.length === 0) {
+        const starter = createStarterBook();
+        await saveBookWithCards(starter.book, starter.cards);
+        books = [starter.book];
       }
+
+      const preferred =
+        books.find((b) => b.id === prefs.activeBookId) ?? books[0] ?? null;
+
+      if (!preferred || cancelled) return;
+
+      const loadedCards = await getBookCards(preferred.id);
+      if (cancelled) return;
+
+      setActiveBook(preferred);
+      setAllCards(loadedCards);
+      setCardIndex(Math.min(preferred.currentCardIndex, Math.max(0, loadedCards.length - 1)));
+      setIsReady(true);
+
+      if (prefs.activeBookId !== preferred.id) {
+        const nextPrefs = { ...prefs, activeBookId: preferred.id };
+        setPrefs(nextPrefs);
+        savePrefs(nextPrefs);
+      }
+    }
+
+    void bootstrap();
+    return () => {
+      cancelled = true;
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  const visibleCards = useMemo(() => {
+    if (prefs.readingMode === 'flow') {
+      return allCards.filter((card) => card.type !== 'reflection');
+    }
+    return allCards;
+  }, [allCards, prefs.readingMode]);
+
+  useEffect(() => {
+    if (!isReady || !feedRef.current || visibleCards.length === 0) return;
+    const targetIdx = Math.min(cardIndex, visibleCards.length - 1);
+    feedRef.current.scrollTo({
+      top: targetIdx * feedRef.current.clientHeight,
+      behavior: 'auto',
+    });
+  }, [isReady, prefs.readingMode]);
 
   const updatePrefs = (updater: (prev: UserPrefs) => UserPrefs) => {
     setPrefs((prev) => {
@@ -53,7 +93,9 @@ export function App() {
     });
   };
 
-  const progressPercent = ((cardIndex + 1) / PREVIEW_CARDS.length) * 100;
+  const currentCard = visibleCards[cardIndex];
+  const progressPercent =
+    visibleCards.length > 0 ? ((cardIndex + 1) / visibleCards.length) * 100 : 0;
 
   return (
     <div
@@ -64,7 +106,7 @@ export function App() {
       <header className="safe-top pointer-events-none fixed inset-x-0 top-0 z-20 px-4">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
           <div
-            className="pointer-events-auto flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-md"
+            className="pointer-events-auto flex min-h-10 max-w-[62%] items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-md"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-subtle)',
@@ -72,7 +114,7 @@ export function App() {
           >
             <BookOpen className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
             <span className="truncate text-xs font-semibold tracking-tight">
-              Bookscroll Shell • M1
+              {activeBook ? activeBook.title : 'Loading book...'}
             </span>
           </div>
 
@@ -109,46 +151,63 @@ export function App() {
         </div>
       </header>
 
-      {/* Vertical Snap Scroll Preview */}
+      {/* Vertical Snap Feed */}
       <main
+        ref={feedRef}
         className="snap-feed"
         tabIndex={0}
-        aria-label="Book reading feed"
+        aria-label={activeBook ? `${activeBook.title} reading feed` : 'Book reading feed'}
         onScroll={(e) => {
           const el = e.currentTarget;
           const idx = Math.round(el.scrollTop / Math.max(el.clientHeight, 1));
-          if (idx !== cardIndex && idx >= 0 && idx < PREVIEW_CARDS.length) {
+          if (idx !== cardIndex && idx >= 0 && idx < visibleCards.length) {
             setCardIndex(idx);
+            const snappedCard = visibleCards[idx];
+            if (activeBook && snappedCard) {
+              void updateBookProgress(activeBook.id, snappedCard.index);
+            }
           }
         }}
       >
-        {PREVIEW_CARDS.map((card, index) => (
+        {visibleCards.map((card, index) => (
           <section
             key={card.id}
             className="snap-card flex items-center justify-center px-6 pr-18 sm:px-10"
-            aria-label={`Card ${index + 1} of ${PREVIEW_CARDS.length}`}
+            aria-label={`Card ${index + 1} of ${visibleCards.length}`}
           >
             <article className="mx-auto w-full max-w-[38rem]">
               <p
                 className="mb-4 text-xs font-semibold tracking-wider uppercase"
                 style={{ color: 'var(--accent)' }}
               >
-                {card.chapter}
+                {card.type === 'milestone'
+                  ? 'Milestone'
+                  : card.type === 'reflection'
+                    ? 'Quick Reflection • Swipe to skip'
+                    : card.chapterTitle}
               </p>
-              <p className={`reading-serif select-text ${FONT_SIZE_CLASS[prefs.fontSize]}`}>
+
+              <p
+                className={`reading-serif whitespace-pre-line select-text ${FONT_SIZE_CLASS[prefs.fontSize]}`}
+              >
                 {card.text}
               </p>
+
               <div
                 className="mt-6 flex items-center gap-3 text-xs"
                 style={{ color: 'var(--text-muted)' }}
               >
                 <span>
-                  Card {index + 1}/{PREVIEW_CARDS.length}
+                  Card {index + 1}/{visibleCards.length}
                 </span>
                 <span>•</span>
                 <span>{card.wordCount} words</span>
-                <span>•</span>
-                <span>Swipe up</span>
+                {currentCard?.id === card.id && index === 0 ? (
+                  <>
+                    <span>•</span>
+                    <span>Swipe up</span>
+                  </>
+                ) : null}
               </div>
             </article>
           </section>
