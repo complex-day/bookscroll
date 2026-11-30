@@ -1,19 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Flame, Moon, Sparkles, Sun, Type, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bookmark,
+  BookOpen,
+  Flame,
+  Moon,
+  Sparkles,
+  Sun,
+  Type,
+  Upload,
+} from 'lucide-react';
+import { SnapFeed } from './components/SnapFeed';
 import { createStarterBook } from './data/starterBook';
 import {
   ensurePersistentStorage,
   getAllBooks,
+  getAllHighlights,
   getBookCards,
+  recordCardRead,
   saveBookWithCards,
+  toggleHighlight,
   updateBookProgress,
+  updateCardSelection,
 } from './storage/db';
 import { applyThemeToDocument, loadPrefs, savePrefs } from './storage/prefs';
-import type { Book, ScrollCard, UserPrefs } from './types';
+import type { Book, Highlight, ScrollCard, UserPrefs } from './types';
 import {
   cycleFontSize,
   cycleTheme,
-  FONT_SIZE_CLASS,
   FONT_SIZE_LABEL,
   THEME_LABEL,
 } from './utils/themeTokens';
@@ -22,9 +35,10 @@ export function App() {
   const [prefs, setPrefs] = useState<UserPrefs>(() => loadPrefs());
   const [activeBook, setActiveBook] = useState<Book | null>(null);
   const [allCards, setAllCards] = useState<ScrollCard[]>([]);
-  const [cardIndex, setCardIndex] = useState(0);
-  const [isReady, setIsReady] = useState(false);
-  const feedRef = useRef<HTMLElement | null>(null);
+  const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [jumpNonce, setJumpNonce] = useState(0);
+  const seenCardIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     applyThemeToDocument(prefs.theme);
@@ -36,7 +50,11 @@ export function App() {
     async function bootstrap() {
       await ensurePersistentStorage();
 
-      let books = await getAllBooks();
+      let [books, savedHighlights] = await Promise.all([
+        getAllBooks(),
+        getAllHighlights(),
+      ]);
+
       if (books.length === 0) {
         const starter = createStarterBook();
         await saveBookWithCards(starter.book, starter.cards);
@@ -53,8 +71,17 @@ export function App() {
 
       setActiveBook(preferred);
       setAllCards(loadedCards);
-      setCardIndex(Math.min(preferred.currentCardIndex, Math.max(0, loadedCards.length - 1)));
-      setIsReady(true);
+      setHighlights(savedHighlights);
+
+      const initialVisible =
+        prefs.readingMode === 'flow'
+          ? loadedCards.filter((c) => c.type !== 'reflection')
+          : loadedCards;
+      const targetIdx = initialVisible.findIndex(
+        (c) => c.index >= preferred.currentCardIndex,
+      );
+      setActiveIndex(targetIdx >= 0 ? targetIdx : 0);
+      setJumpNonce((n) => n + 1);
 
       if (prefs.activeBookId !== preferred.id) {
         const nextPrefs = { ...prefs, activeBookId: preferred.id };
@@ -76,26 +103,96 @@ export function App() {
     return allCards;
   }, [allCards, prefs.readingMode]);
 
-  useEffect(() => {
-    if (!isReady || !feedRef.current || visibleCards.length === 0) return;
-    const targetIdx = Math.min(cardIndex, visibleCards.length - 1);
-    feedRef.current.scrollTo({
-      top: targetIdx * feedRef.current.clientHeight,
-      behavior: 'auto',
-    });
-  }, [isReady, prefs.readingMode]);
+  const highlightedCardIds = useMemo(
+    () => new Set(highlights.map((h) => h.cardId)),
+    [highlights],
+  );
 
-  const updatePrefs = (updater: (prev: UserPrefs) => UserPrefs) => {
+  const updatePrefs = useCallback((updater: (prev: UserPrefs) => UserPrefs) => {
     setPrefs((prev) => {
       const next = updater(prev);
       savePrefs(next);
       return next;
     });
-  };
+  }, []);
 
-  const currentCard = visibleCards[cardIndex];
+  const handleToggleReadingMode = useCallback(() => {
+    const currentCard = visibleCards[activeIndex];
+    updatePrefs((prev) => {
+      const nextMode = prev.readingMode === 'flow' ? 'study' : 'flow';
+      const nextVisible =
+        nextMode === 'flow'
+          ? allCards.filter((c) => c.type !== 'reflection')
+          : allCards;
+      if (currentCard) {
+        const mappedIdx = nextVisible.findIndex((c) => c.index >= currentCard.index);
+        setActiveIndex(mappedIdx >= 0 ? mappedIdx : Math.max(0, nextVisible.length - 1));
+        setJumpNonce((n) => n + 1);
+      }
+      return { ...prev, readingMode: nextMode };
+    });
+  }, [activeIndex, allCards, updatePrefs, visibleCards]);
+
+  const handleActiveIndexChange = useCallback(
+    (nextIdx: number) => {
+      setActiveIndex(nextIdx);
+      const card = visibleCards[nextIdx];
+      if (!activeBook || !card) return;
+
+      void updateBookProgress(activeBook.id, card.index);
+
+      if (!seenCardIdsRef.current.has(card.id)) {
+        seenCardIdsRef.current.add(card.id);
+        if (nextIdx > 0) {
+          void recordCardRead();
+        }
+      }
+    },
+    [activeBook, visibleCards],
+  );
+
+  const handleSelectReflection = useCallback(async (cardId: string, option: string) => {
+    setAllCards((prev) =>
+      prev.map((c) => (c.id === cardId ? { ...c, selectedOption: option } : c)),
+    );
+    await updateCardSelection(cardId, option);
+  }, []);
+
+  const handleToggleHighlight = useCallback(
+    async (card: ScrollCard) => {
+      if (card.type !== 'paragraph') return;
+      const highlightId = `hl-${card.id}`;
+      const added = await toggleHighlight({
+        id: highlightId,
+        bookId: card.bookId,
+        cardId: card.id,
+        text: card.text,
+        createdAt: Date.now(),
+      });
+
+      setHighlights((prev) => {
+        if (added) {
+          return [
+            {
+              id: highlightId,
+              bookId: card.bookId,
+              cardId: card.id,
+              text: card.text,
+              createdAt: Date.now(),
+            },
+            ...prev.filter((h) => h.id !== highlightId),
+          ];
+        }
+        return prev.filter((h) => h.id !== highlightId);
+      });
+    },
+    [],
+  );
+
+  const currentCard = visibleCards[activeIndex];
+  const isCurrentHighlighted = currentCard ? highlightedCardIds.has(currentCard.id) : false;
   const progressPercent =
-    visibleCards.length > 0 ? ((cardIndex + 1) / visibleCards.length) * 100 : 0;
+    visibleCards.length > 0 ? ((activeIndex + 1) / visibleCards.length) * 100 : 0;
 
   return (
     <div
@@ -120,12 +217,7 @@ export function App() {
 
           <button
             type="button"
-            onClick={() =>
-              updatePrefs((p) => ({
-                ...p,
-                readingMode: p.readingMode === 'flow' ? 'study' : 'flow',
-              }))
-            }
+            onClick={handleToggleReadingMode}
             className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-md transition-opacity active:opacity-80"
             style={{
               backgroundColor: 'var(--bg-elevated)',
@@ -151,74 +243,49 @@ export function App() {
         </div>
       </header>
 
-      {/* Vertical Snap Feed */}
-      <main
-        ref={feedRef}
-        className="snap-feed"
-        tabIndex={0}
-        aria-label={activeBook ? `${activeBook.title} reading feed` : 'Book reading feed'}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const idx = Math.round(el.scrollTop / Math.max(el.clientHeight, 1));
-          if (idx !== cardIndex && idx >= 0 && idx < visibleCards.length) {
-            setCardIndex(idx);
-            const snappedCard = visibleCards[idx];
-            if (activeBook && snappedCard) {
-              void updateBookProgress(activeBook.id, snappedCard.index);
-            }
-          }
-        }}
-      >
-        {visibleCards.map((card, index) => (
-          <section
-            key={card.id}
-            className="snap-card flex items-center justify-center px-6 pr-18 sm:px-10"
-            aria-label={`Card ${index + 1} of ${visibleCards.length}`}
-          >
-            <article className="mx-auto w-full max-w-[38rem]">
-              <p
-                className="mb-4 text-xs font-semibold tracking-wider uppercase"
-                style={{ color: 'var(--accent)' }}
-              >
-                {card.type === 'milestone'
-                  ? 'Milestone'
-                  : card.type === 'reflection'
-                    ? 'Quick Reflection • Swipe to skip'
-                    : card.chapterTitle}
-              </p>
-
-              <p
-                className={`reading-serif whitespace-pre-line select-text ${FONT_SIZE_CLASS[prefs.fontSize]}`}
-              >
-                {card.text}
-              </p>
-
-              <div
-                className="mt-6 flex items-center gap-3 text-xs"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                <span>
-                  Card {index + 1}/{visibleCards.length}
-                </span>
-                <span>•</span>
-                <span>{card.wordCount} words</span>
-                {currentCard?.id === card.id && index === 0 ? (
-                  <>
-                    <span>•</span>
-                    <span>Swipe up</span>
-                  </>
-                ) : null}
-              </div>
-            </article>
-          </section>
-        ))}
-      </main>
+      {/* Virtualized Vertical Snap Feed */}
+      <SnapFeed
+        bookTitle={activeBook?.title ?? 'Bookscroll'}
+        cards={visibleCards}
+        activeIndex={activeIndex}
+        jumpNonce={jumpNonce}
+        fontSize={prefs.fontSize}
+        highlightedIds={highlightedCardIds}
+        onActiveIndexChange={handleActiveIndexChange}
+        onSelectReflection={handleSelectReflection}
+        onToggleHighlight={handleToggleHighlight}
+      />
 
       {/* Bottom-right thumb-reachable action rail */}
       <aside
         className="safe-bottom fixed right-3 bottom-4 z-20 flex flex-col items-center gap-3"
         aria-label="Quick reading controls"
       >
+        <button
+          type="button"
+          disabled={!currentCard || currentCard.type !== 'paragraph'}
+          onClick={() => currentCard && void handleToggleHighlight(currentCard)}
+          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 disabled:opacity-40"
+          style={{
+            backgroundColor: isCurrentHighlighted ? 'var(--accent)' : 'var(--bg-elevated)',
+            borderColor: isCurrentHighlighted ? 'var(--accent)' : 'var(--border-subtle)',
+            color: isCurrentHighlighted ? 'var(--accent-contrast)' : 'var(--text-primary)',
+          }}
+          aria-label={isCurrentHighlighted ? 'Remove highlight' : 'Save highlight'}
+          aria-pressed={isCurrentHighlighted}
+          title="Save / Highlight (H)"
+        >
+          <Bookmark className={`h-4 w-4 ${isCurrentHighlighted ? 'fill-current' : ''}`} />
+          <span
+            className="text-[10px] leading-tight"
+            style={{
+              color: isCurrentHighlighted ? 'var(--accent-contrast)' : 'var(--text-muted)',
+            }}
+          >
+            {isCurrentHighlighted ? 'Saved' : 'Save'}
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={() => updatePrefs((p) => ({ ...p, theme: cycleTheme(p.theme) }))}
