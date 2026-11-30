@@ -2,6 +2,8 @@
 
 **Instagram Reels-style bite-sized book reading** — turn coding-agent wait time into calm, focused reading instead of mindless doom-scrolling.
 
+**Live App:** https://complex-day.github.io/bookscroll/
+
 ## Features
 - **Zero-Friction Launch:** Opens straight into your current reading card in `< 1s` with no login wall.
 - **Reels-Style Virtualized Snap Feed:** Smooth native `100dvh` vertical scroll-snap paired with `current ± 2` DOM windowing so 3,000–10,000+ card books never crash mobile browsers.
