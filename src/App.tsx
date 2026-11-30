@@ -3,12 +3,11 @@ import {
   Bookmark,
   BookOpen,
   ChevronDown,
-  Flame,
-  Moon,
-  Sparkles,
-  Sun,
-  Type,
-  Upload,
+  Layers,
+  Plus,
+  SlidersHorizontal,
+  Timer,
+  X,
 } from 'lucide-react';
 import { LibrarySheet } from './components/LibrarySheet';
 import { SnapFeed } from './components/SnapFeed';
@@ -36,12 +35,7 @@ import {
 } from './storage/db';
 import { applyThemeToDocument, loadPrefs, savePrefs } from './storage/prefs';
 import type { Book, Highlight, ReadingStats, ScrollCard, UserPrefs } from './types';
-import {
-  cycleFontSize,
-  cycleTheme,
-  FONT_SIZE_LABEL,
-  THEME_LABEL,
-} from './utils/themeTokens';
+import { FONT_SIZE_LABEL, THEME_LABEL } from './utils/themeTokens';
 
 export function App() {
   const [prefs, setPrefs] = useState<UserPrefs>(() => loadPrefs());
@@ -56,6 +50,7 @@ export function App() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [sprintMenuOpen, setSprintMenuOpen] = useState(false);
+  const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
 
   const seenCardIdsRef = useRef<Set<string>>(new Set());
 
@@ -263,58 +258,69 @@ export function App() {
 
   const currentCard = visibleCards[activeIndex];
   const isCurrentHighlighted = currentCard ? highlightedCardIds.has(currentCard.id) : false;
-  const progressPercent =
-    visibleCards.length > 0 ? ((activeIndex + 1) / visibleCards.length) * 100 : 0;
+  const progressScale =
+    visibleCards.length > 0 ? Math.min(1, (activeIndex + 1) / visibleCards.length) : 0;
 
   return (
     <div
       className="relative h-[100dvh] w-full overflow-hidden select-none"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
-      {/* Top slim bar */}
-      <header className="safe-top pointer-events-none fixed inset-x-0 top-0 z-20 px-4">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+      {/* Top quiet editorial header */}
+      <header
+        className="safe-top pointer-events-none fixed inset-x-0 top-0 z-20 px-6 pb-2"
+        style={{ backgroundColor: 'var(--bg-canvas)' }}
+      >
+        <div className="mx-auto flex max-w-[38rem] items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setLibraryOpen(true)}
-            className="pointer-events-auto flex min-h-11 max-w-[62%] items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-md transition-opacity active:opacity-80"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-            aria-label="Open Library and Settings"
+            className="pointer-events-auto flex h-10 min-w-0 items-center gap-2 rounded-lg pr-2 text-left transition-[opacity,transform] duration-150 ease-out active:opacity-75"
+            aria-label="Open library and settings"
           >
-            <BookOpen className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
-            <span className="truncate text-xs font-semibold tracking-tight">
-              {activeBook ? activeBook.title : 'Loading book...'}
+            <BookOpen
+              className="h-4 w-4 shrink-0"
+              strokeWidth={1.5}
+              style={{ color: 'var(--text-secondary)' }}
+            />
+            <span className="truncate text-sm font-medium tracking-tight">
+              {activeBook ? activeBook.title : 'Loading'}
             </span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+            <ChevronDown
+              className="h-4 w-4 shrink-0"
+              strokeWidth={1.5}
+              style={{ color: 'var(--text-muted)' }}
+            />
           </button>
 
           <button
             type="button"
             onClick={handleToggleReadingMode}
-            className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-md transition-opacity active:opacity-80"
+            className="pointer-events-auto flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98]"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
+              backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
             }}
-            aria-label={`Reading mode: ${prefs.readingMode === 'flow' ? 'Flow Mode' : 'Active Study Mode'}. Tap to switch.`}
+            aria-label={`Reading mode: ${prefs.readingMode === 'flow' ? 'Flow' : 'Study'}. Tap to switch`}
           >
-            <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-            <span>{prefs.readingMode === 'flow' ? 'Flow Mode' : 'Study Mode'}</span>
+            <Layers className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+            <span>{prefs.readingMode === 'flow' ? 'Flow' : 'Study'}</span>
           </button>
         </div>
 
-        {/* Thin progress line */}
+        {/* GPU-composited progress hairline */}
         <div
-          className="mx-auto mt-2.5 h-0.5 max-w-xl overflow-hidden rounded-full"
+          className="mx-auto mt-2 h-0.5 max-w-[38rem] overflow-hidden rounded-full"
           style={{ backgroundColor: 'var(--border-subtle)' }}
           aria-hidden="true"
         >
           <div
-            className="h-full transition-[width] duration-200"
-            style={{ width: `${progressPercent}%`, backgroundColor: 'var(--accent)' }}
+            className="h-full w-full origin-left transition-transform duration-200 ease-out"
+            style={{
+              transform: `scaleX(${progressScale})`,
+              backgroundColor: 'var(--accent)',
+            }}
           />
         </div>
 
@@ -326,7 +332,7 @@ export function App() {
         />
       </header>
 
-      {/* Virtualized Vertical Snap Feed */}
+      {/* Full-width Open Page Virtualized Snap Feed */}
       <SnapFeed
         bookTitle={activeBook?.title ?? 'Bookscroll'}
         cards={visibleCards}
@@ -339,126 +345,167 @@ export function App() {
         onToggleHighlight={handleToggleHighlight}
       />
 
-      {/* Bottom-right thumb-reachable action rail */}
-      <aside
-        className="safe-bottom fixed right-3 bottom-4 z-20 flex flex-col items-center gap-3"
-        aria-label="Quick reading controls"
-      >
-        <button
-          type="button"
-          disabled={!currentCard || currentCard.type !== 'paragraph'}
-          onClick={() => currentCard && void handleToggleHighlight(currentCard)}
-          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 disabled:opacity-40"
+      {/* Quiet Bottom Reading Dock */}
+      <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col">
+        <div className="px-4">
+          <SprintDurationMenu
+            open={sprintMenuOpen}
+            onClose={() => setSprintMenuOpen(false)}
+            onSelectMinutes={sprint.startSprint}
+          />
+
+          {displayMenuOpen ? (
+            <div
+              className="mx-auto mb-2 flex w-full max-w-[38rem] flex-col gap-3 rounded-xl border p-4"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              role="region"
+              aria-label="Display settings"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                  Display
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDisplayMenuOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg"
+                  style={{ color: 'var(--text-muted)' }}
+                  aria-label="Close display settings"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex gap-1.5">
+                  {(['system', 'dark', 'paper'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => updatePrefs((p) => ({ ...p, theme: t }))}
+                      className="h-9 rounded-lg border px-3 text-xs font-medium transition-[background-color,border-color] duration-150 ease-out"
+                      style={{
+                        borderColor:
+                          prefs.theme === t ? 'var(--accent)' : 'var(--border-subtle)',
+                        backgroundColor:
+                          prefs.theme === t ? 'var(--bg-raised)' : 'transparent',
+                      }}
+                    >
+                      {THEME_LABEL[t]}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1.5">
+                  {(['sm', 'md', 'lg'] as const).map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => updatePrefs((p) => ({ ...p, fontSize: size }))}
+                      className="folio-mono h-9 min-w-9 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color] duration-150 ease-out"
+                      style={{
+                        borderColor:
+                          prefs.fontSize === size ? 'var(--accent)' : 'var(--border-subtle)',
+                        backgroundColor:
+                          prefs.fontSize === size ? 'var(--bg-raised)' : 'transparent',
+                      }}
+                    >
+                      {FONT_SIZE_LABEL[size]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <nav
+          className="safe-bottom border-t px-4 pt-2"
           style={{
-            backgroundColor: isCurrentHighlighted ? 'var(--accent)' : 'var(--bg-elevated)',
-            borderColor: isCurrentHighlighted ? 'var(--accent)' : 'var(--border-subtle)',
-            color: isCurrentHighlighted ? 'var(--accent-contrast)' : 'var(--text-primary)',
+            backgroundColor: 'var(--bg-canvas)',
+            borderColor: 'var(--border-subtle)',
           }}
-          aria-label={isCurrentHighlighted ? 'Remove highlight' : 'Save highlight'}
-          aria-pressed={isCurrentHighlighted}
-          title="Save / Highlight (H)"
+          aria-label="Reading controls"
         >
-          <Bookmark className={`h-4 w-4 ${isCurrentHighlighted ? 'fill-current' : ''}`} />
-          <span
-            className="text-[10px] leading-tight"
+        <div className="mx-auto grid max-w-[38rem] grid-cols-4 gap-2">
+          <button
+            type="button"
+            disabled={!currentCard || currentCard.type !== 'paragraph'}
+            onClick={() => currentCard && void handleToggleHighlight(currentCard)}
+            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] disabled:opacity-40"
             style={{
-              color: isCurrentHighlighted ? 'var(--accent-contrast)' : 'var(--text-muted)',
+              backgroundColor: isCurrentHighlighted ? 'var(--accent-soft)' : 'transparent',
+              color: isCurrentHighlighted ? 'var(--accent)' : 'var(--text-secondary)',
             }}
+            aria-label={isCurrentHighlighted ? 'Remove bookmark' : 'Bookmark passage'}
+            aria-pressed={isCurrentHighlighted}
+            title="Save passage (H)"
           >
-            {isCurrentHighlighted ? 'Saved' : 'Save'}
-          </span>
-        </button>
+            <Bookmark
+              className={`h-4 w-4 ${isCurrentHighlighted ? 'fill-current' : ''}`}
+              strokeWidth={1.5}
+            />
+            <span>{isCurrentHighlighted ? 'Saved' : 'Save'}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => updatePrefs((p) => ({ ...p, theme: cycleTheme(p.theme) }))}
-          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-          aria-label={`Theme: ${THEME_LABEL[prefs.theme]}. Tap to switch.`}
-          title={`Theme: ${THEME_LABEL[prefs.theme]}`}
-        >
-          {prefs.theme === 'paper' ? (
-            <Sun className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-          ) : (
-            <Moon className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-          )}
-          <span className="text-[10px] leading-tight" style={{ color: 'var(--text-muted)' }}>
-            {THEME_LABEL[prefs.theme]}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => updatePrefs((p) => ({ ...p, fontSize: cycleFontSize(p.fontSize) }))}
-          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-          aria-label={`Font size: ${FONT_SIZE_LABEL[prefs.fontSize]}. Tap to cycle.`}
-          title={`Font size: ${FONT_SIZE_LABEL[prefs.fontSize]}`}
-        >
-          <Type className="h-4 w-4" />
-          <span className="text-[10px] leading-tight" style={{ color: 'var(--text-muted)' }}>
-            {FONT_SIZE_LABEL[prefs.fontSize]}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setUploadOpen(true)}
-          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-          aria-label="Add book from phone or paste text"
-          title="Add Book"
-        >
-          <Upload className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-          <span className="text-[10px] leading-tight" style={{ color: 'var(--text-muted)' }}>
-            Add
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSprintMenuOpen((open) => !open)}
-          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95"
-          style={{
-            backgroundColor:
-              sprint.secondsLeft !== null ? 'var(--accent)' : 'var(--bg-elevated)',
-            borderColor:
-              sprint.secondsLeft !== null ? 'var(--accent)' : 'var(--border-subtle)',
-            color:
-              sprint.secondsLeft !== null
-                ? 'var(--accent-contrast)'
-                : 'var(--text-primary)',
-          }}
-          aria-label="Start Agent-Wait Reading Sprint"
-          title="Agent-Wait Sprint Timer"
-        >
-          <Flame className="h-4 w-4" />
-          <span
-            className="text-[10px] leading-tight"
+          <button
+            type="button"
+            onClick={() => {
+              setSprintMenuOpen(false);
+              setDisplayMenuOpen((open) => !open);
+            }}
+            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
             style={{
+              backgroundColor: displayMenuOpen ? 'var(--bg-raised)' : 'transparent',
+              color: displayMenuOpen ? 'var(--text-primary)' : 'var(--text-secondary)',
+            }}
+            aria-label="Theme and text size"
+            aria-expanded={displayMenuOpen}
+          >
+            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
+            <span>Display</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDisplayMenuOpen(false);
+              setSprintMenuOpen((open) => !open);
+            }}
+            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
+            style={{
+              backgroundColor:
+                sprint.secondsLeft !== null || sprintMenuOpen
+                  ? 'var(--bg-raised)'
+                  : 'transparent',
               color:
-                sprint.secondsLeft !== null ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                sprint.secondsLeft !== null ? 'var(--accent)' : 'var(--text-secondary)',
             }}
+            aria-label="Start wait sprint timer"
+            aria-expanded={sprintMenuOpen}
           >
-            Sprint
-          </span>
-        </button>
-      </aside>
+            <Timer className="h-4 w-4" strokeWidth={1.5} />
+            <span>Sprint</span>
+          </button>
 
-      <SprintDurationMenu
-        open={sprintMenuOpen}
-        onClose={() => setSprintMenuOpen(false)}
-        onSelectMinutes={sprint.startSprint}
-      />
+          <button
+            type="button"
+            onClick={() => {
+              setDisplayMenuOpen(false);
+              setSprintMenuOpen(false);
+              setUploadOpen(true);
+            }}
+            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
+            style={{ color: 'var(--text-secondary)' }}
+            aria-label="Add book from phone or paste text"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            <span>Add</span>
+          </button>
+        </div>
+        </nav>
+      </div>
 
       <UploadSheet
         open={uploadOpen}

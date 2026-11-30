@@ -28,7 +28,7 @@ export function UploadSheet({ open, onClose, onBookCreated }: UploadSheetProps) 
 
     const cards = buildBookCards(bookId, parsed.chapters);
     if (cards.length === 0) {
-      throw new Error('Could not generate reading cards from this content.');
+      throw new Error('Could not generate reading cards from this content');
     }
 
     const now = Date.now();
@@ -64,7 +64,7 @@ export function UploadSheet({ open, onClose, onBookCreated }: UploadSheetProps) 
       const parsed = await parseBookFile(file, (pct) => setProgress(pct));
       await finalizeBook(parsed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to import book.');
+      setError(err instanceof Error ? err.message : 'Failed to import book');
     } finally {
       setIsParsing(false);
     }
@@ -83,28 +83,31 @@ export function UploadSheet({ open, onClose, onBookCreated }: UploadSheetProps) 
       });
       await finalizeBook(parsed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to process pasted text.');
+      setError(err instanceof Error ? err.message : 'Failed to process pasted text');
     } finally {
       setIsParsing(false);
     }
   };
 
   return (
-    <BottomSheet open={open} title="Add Book" onClose={onClose}>
-      <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border p-1" style={{ borderColor: 'var(--border-subtle)' }}>
+    <BottomSheet open={open} title="Add book" onClose={onClose}>
+      <div
+        className="mb-4 grid grid-cols-2 gap-1 rounded-xl border p-1"
+        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
+      >
         <button
           type="button"
           onClick={() => {
             setTab('file');
             setError(null);
           }}
-          className="min-h-10 rounded-xl text-xs font-semibold transition-colors"
+          className="h-9 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out"
           style={{
-            backgroundColor: tab === 'file' ? 'var(--accent)' : 'transparent',
-            color: tab === 'file' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+            backgroundColor: tab === 'file' ? 'var(--bg-raised)' : 'transparent',
+            color: tab === 'file' ? 'var(--text-primary)' : 'var(--text-muted)',
           }}
         >
-          Phone File (PDF/EPUB/TXT)
+          File upload
         </button>
         <button
           type="button"
@@ -112,20 +115,25 @@ export function UploadSheet({ open, onClose, onBookCreated }: UploadSheetProps) 
             setTab('paste');
             setError(null);
           }}
-          className="min-h-10 rounded-xl text-xs font-semibold transition-colors"
+          className="h-9 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out"
           style={{
-            backgroundColor: tab === 'paste' ? 'var(--accent)' : 'transparent',
-            color: tab === 'paste' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+            backgroundColor: tab === 'paste' ? 'var(--bg-raised)' : 'transparent',
+            color: tab === 'paste' ? 'var(--text-primary)' : 'var(--text-muted)',
           }}
         >
-          Paste Text / Article
+          Paste text
         </button>
       </div>
 
       {error ? (
         <div
           role="alert"
-          className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-400"
+          className="mb-4 rounded-lg border px-4 py-3 text-xs"
+          style={{
+            borderColor: 'var(--accent)',
+            backgroundColor: 'var(--accent-soft)',
+            color: 'var(--text-primary)',
+          }}
         >
           {error}
         </div>
@@ -133,27 +141,38 @@ export function UploadSheet({ open, onClose, onBookCreated }: UploadSheetProps) 
 
       {isParsing ? (
         <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-          <Loader2 className="h-7 w-7 animate-spin" style={{ color: 'var(--accent)' }} />
-          <p className="text-sm font-medium">Turning book into scroll cards... {progress}%</p>
+          <Loader2
+            className="h-6 w-6 animate-spin"
+            strokeWidth={1.5}
+            style={{ color: 'var(--accent)' }}
+          />
+          <p className="folio-mono text-sm font-medium">Preparing cards — {progress}%</p>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Everything stays local on your device.
+            Stored locally on your device
           </p>
         </div>
       ) : tab === 'file' ? (
         <label
-          className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed px-6 py-10 text-center transition-opacity active:opacity-80"
-          style={{ borderColor: 'var(--border-subtle)' }}
+          className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center transition-[background-color] duration-150 ease-out"
+          style={{
+            borderColor: 'var(--border-subtle)',
+            backgroundColor: 'var(--bg-canvas)',
+          }}
         >
           <span
-            className="flex h-12 w-12 items-center justify-center rounded-full"
-            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            className="flex h-10 w-10 items-center justify-center rounded-lg border"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
           >
-            <Upload className="h-5 w-5" />
+            <Upload className="h-4 w-4" strokeWidth={1.5} />
           </span>
           <div>
-            <p className="text-sm font-semibold">Tap to choose a book from your phone</p>
+            <p className="text-sm font-medium">Choose PDF, EPUB, TXT, or Markdown</p>
             <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Supports .pdf, .epub, .txt, and .md — parsed offline
+              Parsed offline in your browser
             </p>
           </div>
           <input
@@ -166,42 +185,48 @@ export function UploadSheet({ open, onClose, onBookCreated }: UploadSheetProps) 
       ) : (
         <form onSubmit={handlePasteSubmit} className="flex flex-col gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              Title (optional)
+            <label
+              className="mb-1.5 block text-xs font-medium"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Title
             </label>
             <input
               type="text"
               value={pasteTitle}
               onChange={(e) => setPasteTitle(e.target.value)}
-              placeholder="e.g. Paul Graham Essay or Book Chapter"
-              className="w-full rounded-2xl border bg-transparent px-4 py-3 text-sm focus:outline-none"
+              placeholder="Essay or chapter title"
+              className="w-full rounded-lg border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
               style={{ borderColor: 'var(--border-subtle)' }}
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              Text / Markdown
+            <label
+              className="mb-1.5 block text-xs font-medium"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Text or Markdown
             </label>
             <textarea
               rows={6}
               required
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
-              placeholder="Paste chapters, notes, or an article here..."
-              className="w-full rounded-2xl border bg-transparent px-4 py-3 text-sm focus:outline-none"
+              placeholder="Paste chapters, notes, or an article"
+              className="w-full rounded-lg border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
               style={{ borderColor: 'var(--border-subtle)' }}
             />
           </div>
           <button
             type="submit"
-            className="mt-1 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-transform active:scale-[0.98]"
+            className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[opacity,transform] duration-150 ease-out active:scale-[0.98]"
             style={{
               backgroundColor: 'var(--accent)',
               color: 'var(--accent-contrast)',
             }}
           >
-            <FileText className="h-4 w-4" />
-            <span>Convert to Scroll Cards</span>
+            <FileText className="h-4 w-4" strokeWidth={1.5} />
+            <span>Convert to cards</span>
           </button>
         </form>
       )}

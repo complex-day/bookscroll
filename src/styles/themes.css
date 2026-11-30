@@ -1,32 +1,37 @@
 :root {
   color-scheme: light dark;
 
-  /* Raw palette tokens: Warm Paper (light) & Midnight OLED (dark) */
-  --paper-bg: #f6efe2;
-  --paper-surface: #fffaf0;
-  --paper-surface-elevated: rgba(255, 250, 240, 0.88);
-  --paper-text: #221d17;
-  --paper-text-muted: #6e6354;
-  --paper-border: rgba(34, 29, 23, 0.1);
-  --paper-accent: #0f766e;
-  --paper-accent-soft: rgba(15, 118, 110, 0.12);
-  --paper-accent-text: #ffffff;
+  /* Warm Paper (light) & Charcoal Ink (dark) ramps */
+  --paper-bg: #f7f4ee;
+  --paper-surface: #fdfbf7;
+  --paper-raised: #efe9df;
+  --paper-text: #1f1b16;
+  --paper-text-secondary: #5e554a;
+  --paper-text-muted: #7b7266;
+  --paper-border: rgba(31, 27, 22, 0.09);
+  --paper-accent: #b84a2d;
+  --paper-accent-soft: rgba(184, 74, 45, 0.1);
+  --paper-accent-text: #fdfbf7;
 
-  --dark-bg: #080a0f;
-  --dark-surface: #111622;
-  --dark-surface-elevated: rgba(17, 22, 34, 0.88);
-  --dark-text: #eef2f8;
-  --dark-text-muted: #93a1b7;
-  --dark-border: rgba(238, 242, 248, 0.11);
-  --dark-accent: #38bdf8;
-  --dark-accent-soft: rgba(56, 189, 248, 0.15);
-  --dark-accent-text: #06131f;
+  --dark-bg: #161513;
+  --dark-surface: #1c1a18;
+  --dark-raised: #262421;
+  --dark-text: #efe9de;
+  --dark-text-secondary: #aaa398;
+  --dark-text-muted: #8a847a;
+  --dark-border: rgba(239, 233, 222, 0.09);
+  --dark-accent: #e07856;
+  --dark-accent-soft: rgba(224, 120, 86, 0.14);
+  --dark-accent-text: #161513;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Fallback tokens (browsers without light-dark()) */
   --bg-canvas: var(--paper-bg);
   --bg-surface: var(--paper-surface);
-  --bg-elevated: var(--paper-surface-elevated);
+  --bg-raised: var(--paper-raised);
   --text-primary: var(--paper-text);
+  --text-secondary: var(--paper-text-secondary);
   --text-muted: var(--paper-text-muted);
   --border-subtle: var(--paper-border);
   --accent: var(--paper-accent);
@@ -36,8 +41,9 @@
   @media (prefers-color-scheme: dark) {
     --bg-canvas: var(--dark-bg);
     --bg-surface: var(--dark-surface);
-    --bg-elevated: var(--dark-surface-elevated);
+    --bg-raised: var(--dark-raised);
     --text-primary: var(--dark-text);
+    --text-secondary: var(--dark-text-secondary);
     --text-muted: var(--dark-text-muted);
     --border-subtle: var(--dark-border);
     --accent: var(--dark-accent);
@@ -50,8 +56,9 @@
     color-scheme: dark;
     --bg-canvas: var(--dark-bg);
     --bg-surface: var(--dark-surface);
-    --bg-elevated: var(--dark-surface-elevated);
+    --bg-raised: var(--dark-raised);
     --text-primary: var(--dark-text);
+    --text-secondary: var(--dark-text-secondary);
     --text-muted: var(--dark-text-muted);
     --border-subtle: var(--dark-border);
     --accent: var(--dark-accent);
@@ -63,8 +70,9 @@
     color-scheme: light;
     --bg-canvas: var(--paper-bg);
     --bg-surface: var(--paper-surface);
-    --bg-elevated: var(--paper-surface-elevated);
+    --bg-raised: var(--paper-raised);
     --text-primary: var(--paper-text);
+    --text-secondary: var(--paper-text-secondary);
     --text-muted: var(--paper-text-muted);
     --border-subtle: var(--paper-border);
     --accent: var(--paper-accent);
@@ -75,8 +83,9 @@
   @supports (color: light-dark(white, black)) {
     --bg-canvas: light-dark(var(--paper-bg), var(--dark-bg));
     --bg-surface: light-dark(var(--paper-surface), var(--dark-surface));
-    --bg-elevated: light-dark(var(--paper-surface-elevated), var(--dark-surface-elevated));
+    --bg-raised: light-dark(var(--paper-raised), var(--dark-raised));
     --text-primary: light-dark(var(--paper-text), var(--dark-text));
+    --text-secondary: light-dark(var(--paper-text-secondary), var(--dark-text-secondary));
     --text-muted: light-dark(var(--paper-text-muted), var(--dark-text-muted));
     --border-subtle: light-dark(var(--paper-border), var(--dark-border));
     --accent: light-dark(var(--paper-accent), var(--dark-accent));

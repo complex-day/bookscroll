@@ -4,9 +4,7 @@ import {
   Check,
   Copy,
   Download,
-  Flame,
   Plus,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -69,7 +67,7 @@ export function LibrarySheet({
       setCopiedAll(true);
       setTimeout(() => setCopiedAll(false), 2000);
     } catch {
-      setBackupError('Clipboard permission denied on this browser.');
+      setBackupError('Clipboard permission denied');
     }
   };
 
@@ -85,9 +83,9 @@ export function LibrarySheet({
       a.download = `bookscroll-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      setBackupStatus('Backup JSON downloaded.');
+      setBackupStatus('Backup saved');
     } catch (err) {
-      setBackupError(err instanceof Error ? err.message : 'Failed to export backup.');
+      setBackupError(err instanceof Error ? err.message : 'Failed to export backup');
     }
   };
 
@@ -103,19 +101,18 @@ export function LibrarySheet({
       const restored = await importLibraryBackup(text);
       await onBackupRestored();
       setBackupStatus(
-        `Restored ${restored.books.length} book(s) & ${restored.highlights.length} highlight(s).`,
+        `Restored ${restored.books.length} book(s) and ${restored.highlights.length} highlight(s)`,
       );
     } catch (err) {
-      setBackupError(err instanceof Error ? err.message : 'Invalid backup JSON file.');
+      setBackupError(err instanceof Error ? err.message : 'Invalid backup JSON file');
     }
   };
 
   return (
-    <BottomSheet open={open} title="Library & Settings" onClose={onClose}>
-      {/* Tabs */}
+    <BottomSheet open={open} title="Library & settings" onClose={onClose}>
       <div
-        className="mb-4 grid grid-cols-3 gap-1.5 rounded-2xl border p-1"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        className="mb-4 grid grid-cols-3 gap-1 rounded-xl border p-1"
+        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
       >
         {(
           [
@@ -131,10 +128,10 @@ export function LibrarySheet({
               setTab(id);
               setConfirmDeleteId(null);
             }}
-            className="min-h-10 rounded-xl text-xs font-semibold transition-colors"
+            className="h-9 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out"
             style={{
-              backgroundColor: tab === id ? 'var(--accent)' : 'transparent',
-              color: tab === id ? 'var(--accent-contrast)' : 'var(--text-muted)',
+              backgroundColor: tab === id ? 'var(--bg-raised)' : 'transparent',
+              color: tab === id ? 'var(--text-primary)' : 'var(--text-muted)',
             }}
           >
             {label}
@@ -150,87 +147,96 @@ export function LibrarySheet({
               onClose();
               onOpenUpload();
             }}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-transform active:scale-[0.98]"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[opacity,transform] duration-150 ease-out active:scale-[0.98]"
             style={{
               backgroundColor: 'var(--accent)',
               color: 'var(--accent-contrast)',
             }}
           >
-            <Plus className="h-4 w-4" />
-            <span>Upload Book from Phone (.pdf / .epub / .txt)</span>
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            <span>Add book</span>
           </button>
 
-          {books.map((book) => {
-            const isActive = book.id === activeBookId;
-            const pct =
-              book.totalCards > 0
-                ? Math.min(
-                    100,
-                    Math.round(((book.currentCardIndex + 1) / book.totalCards) * 100),
-                  )
-                : 0;
-            const confirming = confirmDeleteId === book.id;
+          <div className="flex flex-col gap-2">
+            {books.map((book) => {
+              const isActive = book.id === activeBookId;
+              const pct =
+                book.totalCards > 0
+                  ? Math.min(
+                      100,
+                      Math.round(((book.currentCardIndex + 1) / book.totalCards) * 100),
+                    )
+                  : 0;
+              const confirming = confirmDeleteId === book.id;
 
-            return (
-              <div
-                key={book.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border p-3.5"
-                style={{
-                  borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
-                  backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectBook(book.id);
-                    onClose();
+              return (
+                <div
+                  key={book.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border p-4"
+                  style={{
+                    borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
+                    backgroundColor: isActive ? 'var(--bg-raised)' : 'transparent',
                   }}
-                  className="flex min-w-0 flex-1 flex-col items-start text-left"
                 >
-                  <div className="flex w-full items-center gap-2">
-                    <BookOpen className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
-                    <span className="truncate text-sm font-semibold">{book.title}</span>
-                  </div>
-                  <div
-                    className="mt-1 flex items-center gap-2 text-xs"
-                    style={{ color: 'var(--text-muted)' }}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectBook(book.id);
+                      onClose();
+                    }}
+                    className="flex min-w-0 flex-1 flex-col items-start text-left"
                   >
-                    <span className="uppercase">{book.sourceType}</span>
-                    <span>•</span>
-                    <span>{pct}% read</span>
-                    <span>•</span>
-                    <span>{book.totalCards} cards</span>
-                  </div>
-                </button>
+                    <div className="flex w-full items-center gap-2">
+                      <BookOpen
+                        className="h-4 w-4 shrink-0"
+                        strokeWidth={1.5}
+                        style={{ color: isActive ? 'var(--accent)' : 'var(--text-muted)' }}
+                      />
+                      <span className="truncate text-sm font-medium">{book.title}</span>
+                    </div>
+                    <div
+                      className="folio-mono mt-1 flex items-center gap-2 text-xs"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      <span>{book.sourceType.toUpperCase()}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{pct}%</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{book.totalCards} cards</span>
+                    </div>
+                  </button>
 
-                {books.length > 1 ? (
-                  confirming ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onDeleteBook(book.id);
-                        setConfirmDeleteId(null);
-                      }}
-                      className="min-h-10 shrink-0 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white"
-                    >
-                      Confirm
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(book.id)}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                      aria-label={`Delete ${book.title}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )
-                ) : null}
-              </div>
-            );
-          })}
+                  {books.length > 1 ? (
+                    confirming ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeleteBook(book.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="h-9 shrink-0 rounded-lg bg-red-600 px-3 text-xs font-medium text-white"
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(book.id)}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                        style={{
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-muted)',
+                        }}
+                        aria-label={`Delete ${book.title}`}
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+                    )
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
@@ -240,31 +246,38 @@ export function LibrarySheet({
             <button
               type="button"
               onClick={() => void handleCopyMarkdown()}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border px-4 text-xs font-semibold"
-              style={{ borderColor: 'var(--border-subtle)' }}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-xs font-medium"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
             >
-              {copiedAll ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              <span>{copiedAll ? 'Copied as Markdown!' : 'Copy All Highlights (Markdown)'}</span>
+              {copiedAll ? (
+                <Check className="h-4 w-4" strokeWidth={1.5} />
+              ) : (
+                <Copy className="h-4 w-4" strokeWidth={1.5} />
+              )}
+              <span>{copiedAll ? 'Copied as Markdown' : 'Copy all as Markdown'}</span>
             </button>
           ) : null}
 
           {highlights.length === 0 ? (
             <p className="py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-              No saved highlights yet. Tap Save on any reading card to collect insights here.
+              No saved passages yet
             </p>
           ) : (
             highlights.map((hl) => (
               <div
                 key={hl.id}
-                className="rounded-2xl border p-4"
+                className="rounded-xl border p-4"
                 style={{ borderColor: 'var(--border-subtle)' }}
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span
-                    className="truncate text-[11px] font-semibold uppercase"
-                    style={{ color: 'var(--accent)' }}
+                    className="truncate text-xs font-medium"
+                    style={{ color: 'var(--text-secondary)' }}
                   >
-                    {bookMap.get(hl.bookId)?.title ?? 'Saved Card'}
+                    {bookMap.get(hl.bookId)?.title ?? 'Saved passage'}
                   </span>
                   <button
                     type="button"
@@ -273,10 +286,10 @@ export function LibrarySheet({
                     style={{ color: 'var(--text-muted)' }}
                     aria-label="Remove highlight"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                   </button>
                 </div>
-                <p className="reading-serif text-sm leading-relaxed">{hl.text}</p>
+                <p className="reading-serif text-[15px] leading-relaxed">{hl.text}</p>
               </div>
             ))
           )}
@@ -285,29 +298,28 @@ export function LibrarySheet({
 
       {tab === 'settings' ? (
         <div className="flex flex-col gap-4">
-          {/* Anti-doomscroll stats */}
+          {/* Reading stats */}
           <div
-            className="grid grid-cols-3 gap-2 rounded-2xl border p-3.5 text-center"
+            className="grid grid-cols-3 gap-2 rounded-xl border p-4 text-center"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div>
-              <div className="text-lg font-bold">{stats.totalCardsRead}</div>
-              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Cards Read
+              <div className="folio-mono text-2xl font-medium">{stats.totalCardsRead}</div>
+              <div className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+                Cards read
               </div>
             </div>
             <div>
-              <div className="flex items-center justify-center gap-1 text-lg font-bold">
-                <Flame className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-                <span>{stats.currentStreakDays}d</span>
-              </div>
-              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <div className="folio-mono text-2xl font-medium">{stats.currentStreakDays}d</div>
+              <div className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                 Streak
               </div>
             </div>
             <div>
-              <div className="text-lg font-bold">{stats.estimatedMinutesSaved}m</div>
-              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <div className="folio-mono text-2xl font-medium">
+                {stats.estimatedMinutesSaved}m
+              </div>
+              <div className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                 Reclaimed
               </div>
             </div>
@@ -315,18 +327,15 @@ export function LibrarySheet({
 
           {/* Reading Mode */}
           <div
-            className="rounded-2xl border p-4"
+            className="rounded-xl border p-4"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider">
-              <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-              <span>Interactive Cards Mode</span>
-            </div>
+            <div className="mb-3 text-[13px] font-medium">Reading mode</div>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  ['flow', 'Flow Mode', 'Milestones only'],
-                  ['study', 'Active Study', 'Includes reflections'],
+                  ['flow', 'Flow', 'Milestones only'],
+                  ['study', 'Study', 'Includes reflections'],
                 ] as const
               ).map(([mode, title, sub]) => {
                 const active = prefs.readingMode === mode;
@@ -335,14 +344,14 @@ export function LibrarySheet({
                     key={mode}
                     type="button"
                     onClick={() => onUpdatePrefs((p) => ({ ...p, readingMode: mode }))}
-                    className="rounded-xl border p-3 text-left transition-colors"
+                    className="rounded-lg border p-3 text-left transition-[border-color,background-color] duration-150 ease-out"
                     style={{
                       borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                      backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                      backgroundColor: active ? 'var(--bg-raised)' : 'transparent',
                     }}
                   >
-                    <div className="text-xs font-semibold">{title}</div>
-                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <div className="text-[13px] font-medium">{title}</div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
                       {sub}
                     </div>
                   </button>
@@ -353,21 +362,21 @@ export function LibrarySheet({
 
           {/* Theme & Font Size */}
           <div
-            className="grid grid-cols-2 gap-3 rounded-2xl border p-4"
+            className="grid grid-cols-2 gap-3 rounded-xl border p-4"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div>
-              <div className="mb-2 text-xs font-semibold">Theme</div>
+              <div className="mb-2 text-[13px] font-medium">Theme</div>
               <div className="flex flex-wrap gap-1.5">
                 {(['system', 'dark', 'paper'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => onUpdatePrefs((p) => ({ ...p, theme: t }))}
-                    className="min-h-9 rounded-xl border px-2.5 text-xs font-medium"
+                    className="h-9 rounded-lg border px-2.5 text-xs font-medium"
                     style={{
                       borderColor: prefs.theme === t ? 'var(--accent)' : 'var(--border-subtle)',
-                      backgroundColor: prefs.theme === t ? 'var(--accent-soft)' : 'transparent',
+                      backgroundColor: prefs.theme === t ? 'var(--bg-raised)' : 'transparent',
                     }}
                   >
                     {THEME_LABEL[t]}
@@ -376,19 +385,19 @@ export function LibrarySheet({
               </div>
             </div>
             <div>
-              <div className="mb-2 text-xs font-semibold">Text Size</div>
+              <div className="mb-2 text-[13px] font-medium">Text size</div>
               <div className="flex gap-1.5">
                 {(['sm', 'md', 'lg'] as const).map((size) => (
                   <button
                     key={size}
                     type="button"
                     onClick={() => onUpdatePrefs((p) => ({ ...p, fontSize: size }))}
-                    className="min-h-9 min-w-10 rounded-xl border px-2.5 text-xs font-medium"
+                    className="folio-mono h-9 min-w-9 rounded-lg border px-2.5 text-xs font-medium"
                     style={{
                       borderColor:
                         prefs.fontSize === size ? 'var(--accent)' : 'var(--border-subtle)',
                       backgroundColor:
-                        prefs.fontSize === size ? 'var(--accent-soft)' : 'transparent',
+                        prefs.fontSize === size ? 'var(--bg-raised)' : 'transparent',
                     }}
                   >
                     {FONT_SIZE_LABEL[size]}
@@ -400,30 +409,28 @@ export function LibrarySheet({
 
           {/* Cross-Device JSON Export / Import */}
           <div
-            className="rounded-2xl border p-4"
+            className="rounded-xl border p-4"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
-            <div className="text-xs font-semibold uppercase tracking-wider">
-              Cross-Device Backup (JSON)
-            </div>
+            <div className="text-[13px] font-medium">Library backup</div>
             <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Export or import your entire library, progress, and highlights between phone and PC.
+              Export or import books, progress, and highlights between devices
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => void handleExportJson()}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-medium"
                 style={{ borderColor: 'var(--border-subtle)' }}
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-4 w-4" strokeWidth={1.5} />
                 <span>Export JSON</span>
               </button>
               <label
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-xs font-medium"
                 style={{ borderColor: 'var(--border-subtle)' }}
               >
-                <Upload className="h-3.5 w-3.5" />
+                <Upload className="h-4 w-4" strokeWidth={1.5} />
                 <span>Import JSON</span>
                 <input
                   type="file"
@@ -439,7 +446,7 @@ export function LibrarySheet({
               </p>
             ) : null}
             {backupError ? (
-              <p className="mt-2 text-xs text-red-400" role="alert">
+              <p className="mt-2 text-xs" style={{ color: 'var(--accent)' }} role="alert">
                 {backupError}
               </p>
             ) : null}

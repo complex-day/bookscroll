@@ -76,7 +76,7 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
       ref={dialogRef}
       {...({ closedby: 'any' } as Record<string, string>)}
       aria-labelledby={titleId}
-      className="bottom-sheet m-0 mt-auto w-full max-w-xl justify-self-center rounded-t-3xl border-t p-0 text-inherit shadow-2xl sm:mb-6 sm:rounded-3xl sm:border"
+      className="bottom-sheet m-0 mt-auto w-full max-w-xl justify-self-center rounded-t-2xl border-t p-0 text-inherit sm:mb-6 sm:rounded-2xl sm:border"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',
@@ -88,21 +88,24 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
           className="flex items-center justify-between border-b px-5 py-4"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <h1 id={titleId} className="text-base font-semibold tracking-tight">
+          <h1 id={titleId} className="text-base font-medium tracking-tight">
             {title}
           </h1>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="flex h-10 w-10 items-center justify-center rounded-full border transition-transform active:scale-95"
-            style={{ borderColor: 'var(--border-subtle)' }}
+            className="flex h-9 w-9 items-center justify-center rounded-lg border transition-[background-color,transform] duration-150 ease-out active:scale-[0.97]"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
             aria-label={`Close ${title}`}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="overflow-y-auto p-5">{children}</div>
       </div>
     </dialog>
   );

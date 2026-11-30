@@ -174,7 +174,7 @@ export function SnapFeed({
           <section
             key={card.id}
             data-card-index={actualIndex}
-            className="snap-card flex items-center justify-center overflow-y-auto px-6 py-20 pr-18 sm:px-10"
+            className="snap-card flex items-center justify-center overflow-y-auto px-6 py-24 sm:px-8"
             style={{ height: `${viewportHeight}px` }}
             aria-label={`Card ${actualIndex + 1} of ${cards.length}`}
           >
