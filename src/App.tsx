@@ -10,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { SnapFeed } from './components/SnapFeed';
+import { UploadSheet } from './components/UploadSheet';
 import { createStarterBook } from './data/starterBook';
 import {
   ensurePersistentStorage,
@@ -38,6 +39,7 @@ export function App() {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [jumpNonce, setJumpNonce] = useState(0);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const seenCardIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -189,6 +191,17 @@ export function App() {
     [],
   );
 
+  const handleBookCreated = useCallback(
+    (book: Book, cards: ScrollCard[]) => {
+      setActiveBook(book);
+      setAllCards(cards);
+      setActiveIndex(0);
+      setJumpNonce((n) => n + 1);
+      updatePrefs((prev) => ({ ...prev, activeBookId: book.id }));
+    },
+    [updatePrefs],
+  );
+
   const currentCard = visibleCards[activeIndex];
   const isCurrentHighlighted = currentCard ? highlightedCardIds.has(currentCard.id) : false;
   const progressPercent =
@@ -324,20 +337,22 @@ export function App() {
           </span>
         </button>
 
-        <div
-          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border opacity-60 backdrop-blur-md"
+        <button
+          type="button"
+          onClick={() => setUploadOpen(true)}
+          className="flex h-12 w-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-subtle)',
           }}
-          title="Upload & Library coming in M4/M5"
-          aria-label="Upload coming in Milestone 4"
+          aria-label="Add book from phone or paste text"
+          title="Add Book"
         >
-          <Upload className="h-4 w-4" />
+          <Upload className="h-4 w-4" style={{ color: 'var(--accent)' }} />
           <span className="text-[10px] leading-tight" style={{ color: 'var(--text-muted)' }}>
-            M4
+            Add
           </span>
-        </div>
+        </button>
 
         <div
           className="flex h-12 w-12 flex-col items-center justify-center rounded-full border opacity-60 backdrop-blur-md"
@@ -354,6 +369,12 @@ export function App() {
           </span>
         </div>
       </aside>
+
+      <UploadSheet
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onBookCreated={handleBookCreated}
+      />
     </div>
   );
 }
