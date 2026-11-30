@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('bookscroll:prefs');
+          var theme = raw ? JSON.parse(raw).theme : 'system';
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (theme === 'dark') {
+            if (meta) meta.setAttribute('content', 'dark');
+            document.documentElement.dataset.theme = 'dark';
+          } else if (theme === 'paper') {
+            if (meta) meta.setAttribute('content', 'light');
+            document.documentElement.dataset.theme = 'paper';
+          } else {
+            if (meta) meta.setAttribute('content', 'light dark');
+            delete document.documentElement.dataset.theme;
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f1e3" media="(prefers-color-scheme: light)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Bookscroll — Bite-Sized Book Reels</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

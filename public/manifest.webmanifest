@@ -1,0 +1,18 @@
+{
+  "name": "Bookscroll",
+  "short_name": "Bookscroll",
+  "description": "Replace doom-scrolling with bite-sized, interactive book reading.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

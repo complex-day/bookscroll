@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light dark;
+
+  /* Raw palette tokens: Warm Paper (light) & Midnight OLED (dark) */
+  --paper-bg: #f6efe2;
+  --paper-surface: #fffaf0;
+  --paper-surface-elevated: rgba(255, 250, 240, 0.88);
+  --paper-text: #221d17;
+  --paper-text-muted: #6e6354;
+  --paper-border: rgba(34, 29, 23, 0.1);
+  --paper-accent: #0f766e;
+  --paper-accent-soft: rgba(15, 118, 110, 0.12);
+  --paper-accent-text: #ffffff;
+
+  --dark-bg: #080a0f;
+  --dark-surface: #111622;
+  --dark-surface-elevated: rgba(17, 22, 34, 0.88);
+  --dark-text: #eef2f8;
+  --dark-text-muted: #93a1b7;
+  --dark-border: rgba(238, 242, 248, 0.11);
+  --dark-accent: #38bdf8;
+  --dark-accent-soft: rgba(56, 189, 248, 0.15);
+  --dark-accent-text: #06131f;
+
+  /* Fallback tokens (browsers without light-dark()) */
+  --bg-canvas: var(--paper-bg);
+  --bg-surface: var(--paper-surface);
+  --bg-elevated: var(--paper-surface-elevated);
+  --text-primary: var(--paper-text);
+  --text-muted: var(--paper-text-muted);
+  --border-subtle: var(--paper-border);
+  --accent: var(--paper-accent);
+  --accent-soft: var(--paper-accent-soft);
+  --accent-contrast: var(--paper-accent-text);
+
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: var(--dark-bg);
+    --bg-surface: var(--dark-surface);
+    --bg-elevated: var(--dark-surface-elevated);
+    --text-primary: var(--dark-text);
+    --text-muted: var(--dark-text-muted);
+    --border-subtle: var(--dark-border);
+    --accent: var(--dark-accent);
+    --accent-soft: var(--dark-accent-soft);
+    --accent-contrast: var(--dark-accent-text);
+  }
+
+  /* Reflect <meta name="color-scheme"> override back to CSS */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+    --bg-canvas: var(--dark-bg);
+    --bg-surface: var(--dark-surface);
+    --bg-elevated: var(--dark-surface-elevated);
+    --text-primary: var(--dark-text);
+    --text-muted: var(--dark-text-muted);
+    --border-subtle: var(--dark-border);
+    --accent: var(--dark-accent);
+    --accent-soft: var(--dark-accent-soft);
+    --accent-contrast: var(--dark-accent-text);
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+    --bg-canvas: var(--paper-bg);
+    --bg-surface: var(--paper-surface);
+    --bg-elevated: var(--paper-surface-elevated);
+    --text-primary: var(--paper-text);
+    --text-muted: var(--paper-text-muted);
+    --border-subtle: var(--paper-border);
+    --accent: var(--paper-accent);
+    --accent-soft: var(--paper-accent-soft);
+    --accent-contrast: var(--paper-accent-text);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(var(--paper-bg), var(--dark-bg));
+    --bg-surface: light-dark(var(--paper-surface), var(--dark-surface));
+    --bg-elevated: light-dark(var(--paper-surface-elevated), var(--dark-surface-elevated));
+    --text-primary: light-dark(var(--paper-text), var(--dark-text));
+    --text-muted: light-dark(var(--paper-text-muted), var(--dark-text-muted));
+    --border-subtle: light-dark(var(--paper-border), var(--dark-border));
+    --accent: light-dark(var(--paper-accent), var(--dark-accent));
+    --accent-soft: light-dark(var(--paper-accent-soft), var(--dark-accent-soft));
+    --accent-contrast: light-dark(var(--paper-accent-text), var(--dark-accent-text));
+  }
+}
