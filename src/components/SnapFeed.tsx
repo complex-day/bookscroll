@@ -117,12 +117,19 @@ export function SnapFeed({
     [activeIndex, cards.length, viewportHeight],
   );
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLElement>) => {
-      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+  useEffect(() => {
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') {
+        return;
+      }
+
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ' || e.key === 'j') {
         e.preventDefault();
         scrollToOffset(1);
-      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'k') {
         e.preventDefault();
         scrollToOffset(-1);
       } else if (e.key.toLowerCase() === 'h') {
@@ -132,9 +139,11 @@ export function SnapFeed({
           onToggleHighlight(current);
         }
       }
-    },
-    [activeIndex, cards, onToggleHighlight, scrollToOffset],
-  );
+    };
+
+    window.addEventListener('keydown', onWindowKeyDown);
+    return () => window.removeEventListener('keydown', onWindowKeyDown);
+  }, [activeIndex, cards, onToggleHighlight, scrollToOffset]);
 
   // Virtualize DOM: render only current card ± 2 neighboring cards.
   const win = useMemo(
@@ -154,7 +163,6 @@ export function SnapFeed({
       tabIndex={0}
       aria-label={`${bookTitle} reading feed`}
       onScroll={handleScroll}
-      onKeyDown={handleKeyDown}
     >
       {win.topSpacerPx > 0 ? (
         <div aria-hidden="true" style={{ height: `${win.topSpacerPx}px` }} />
