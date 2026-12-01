@@ -32,7 +32,10 @@ export function isStandalonePageNumber(line: string): boolean {
  * - standalone page numbers
  * - repeating short headers/footers across pages
  */
-export function cleanExtractedPages(pages: string[]): string[] {
+export function cleanExtractedPages(
+  pages: string[],
+  preserveEmptyPages = false,
+): string[] {
   if (pages.length === 0) return [];
 
   const firstLines = new Map<string, number>();
@@ -57,8 +60,7 @@ export function cleanExtractedPages(pages: string[]): string[] {
 
   const repeatThreshold = Math.max(3, Math.ceil(pages.length * 0.25));
 
-  return pages
-    .map((page) => {
+  const cleaned = pages.map((page) => {
       const lines = normalizeText(page).split('\n');
       const nonEmptyIndices: number[] = [];
       lines.forEach((line, idx) => {
@@ -81,8 +83,9 @@ export function cleanExtractedPages(pages: string[]): string[] {
       });
 
       return cleanedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    })
-    .filter(Boolean);
+    });
+
+  return preserveEmptyPages ? cleaned : cleaned.filter(Boolean);
 }
 
 /**

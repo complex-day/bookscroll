@@ -76,7 +76,7 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
       ref={dialogRef}
       {...({ closedby: 'any' } as Record<string, string>)}
       aria-labelledby={titleId}
-      className="bottom-sheet m-0 mt-auto w-full max-w-xl justify-self-center rounded-t-2xl border-t p-0 text-inherit sm:mb-6 sm:rounded-2xl sm:border"
+      className="bottom-sheet m-0 mt-auto w-full max-w-none justify-self-center rounded-t-2xl border-t p-0 text-inherit sm:mb-6 sm:max-w-xl sm:rounded-2xl sm:border"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',

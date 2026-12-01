@@ -10,9 +10,12 @@ interface SnapFeedProps {
   jumpNonce: number;
   fontSize: FontSize;
   highlightedIds: Set<string>;
+  skipTarget?: { index: number; label: string } | null;
   onActiveIndexChange: (index: number) => void;
   onSelectReflection: (cardId: string, option: string) => void;
   onToggleHighlight: (card: ScrollCard) => void;
+  onJumpTo?: (index: number) => void;
+  onOpenJump?: () => void;
 }
 
 export function SnapFeed({
@@ -22,16 +25,19 @@ export function SnapFeed({
   jumpNonce,
   fontSize,
   highlightedIds,
+  skipTarget,
   onActiveIndexChange,
   onSelectReflection,
   onToggleHighlight,
+  onJumpTo,
+  onOpenJump,
 }: SnapFeedProps) {
   const feedRef = useRef<HTMLElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() =>
-    typeof window !== 'undefined' ? window.innerHeight : 800,
+    typeof window !== 'undefined' ? Math.max(360, window.innerHeight - 130) : 640,
   );
 
-  // Measure the exact snap viewport height so spacer heights stay locked to 100dvh.
+  // Measure the exact visible reading height between header and bottom dock.
   useEffect(() => {
     const el = feedRef.current;
     if (!el) return;
@@ -48,7 +54,7 @@ export function SnapFeed({
     return () => ro.disconnect();
   }, []);
 
-  // Scroll programmatically when opening a book or switching reading modes.
+  // Scroll programmatically when opening a book, jumping chapters, or switching modes.
   useEffect(() => {
     const el = feedRef.current;
     if (!el || viewportHeight <= 0 || cards.length === 0) return;
@@ -170,23 +176,31 @@ export function SnapFeed({
 
       {renderedSlice.map((card, offset) => {
         const actualIndex = win.startIndex + offset;
+        const cardSkipTarget =
+          skipTarget && actualIndex < skipTarget.index ? skipTarget : null;
+
         return (
           <section
             key={card.id}
             data-card-index={actualIndex}
-            className="snap-card flex items-center justify-center overflow-y-auto px-6 py-24 sm:px-8"
+            className="snap-card flex flex-col overflow-y-auto px-5 py-6 sm:px-8"
             style={{ height: `${viewportHeight}px` }}
             aria-label={`Card ${actualIndex + 1} of ${cards.length}`}
           >
-            <BookCard
-              card={card}
-              displayIndex={actualIndex}
-              totalCount={cards.length}
-              fontSize={fontSize}
-              isHighlighted={highlightedIds.has(card.id)}
-              onSelectReflection={onSelectReflection}
-              onToggleHighlight={onToggleHighlight}
-            />
+            <div className="my-auto w-full">
+              <BookCard
+                card={card}
+                displayIndex={actualIndex}
+                totalCount={cards.length}
+                fontSize={fontSize}
+                isHighlighted={highlightedIds.has(card.id)}
+                skipTarget={cardSkipTarget}
+                onSelectReflection={onSelectReflection}
+                onToggleHighlight={onToggleHighlight}
+                onJumpTo={onJumpTo}
+                onOpenJump={onOpenJump}
+              />
+            </div>
           </section>
         );
       })}

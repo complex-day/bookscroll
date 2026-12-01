@@ -21,7 +21,7 @@ export function SprintBanner({
   if (completedMessage) {
     return (
       <div
-        className="pointer-events-auto mx-auto mt-2 flex max-w-xl items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs"
+        className="pointer-events-auto mx-auto mt-2 flex max-w-[38rem] items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--accent)',
@@ -143,7 +143,7 @@ export function SprintDurationMenu({
 
   return (
     <div
-      className="mx-auto mb-2 flex w-full max-w-xl items-center justify-between gap-3 rounded-xl border px-4 py-2.5"
+      className="mx-auto flex w-full max-w-[38rem] items-center justify-between gap-3 rounded-xl border px-4 py-2.5 shadow-lg"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',

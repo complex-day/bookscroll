@@ -1,4 +1,11 @@
-import { Bookmark, Check, ChevronDown, Flag, MessageSquare } from 'lucide-react';
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  ChevronDown,
+  Flag,
+  MessageSquare,
+} from 'lucide-react';
 import type { FontSize, ScrollCard } from '../types';
 import { FONT_SIZE_CLASS } from '../utils/themeTokens';
 
@@ -8,8 +15,11 @@ interface BookCardProps {
   totalCount: number;
   fontSize: FontSize;
   isHighlighted: boolean;
+  skipTarget?: { index: number; label: string } | null;
   onSelectReflection: (cardId: string, option: string) => void;
   onToggleHighlight: (card: ScrollCard) => void;
+  onJumpTo?: (index: number) => void;
+  onOpenJump?: () => void;
 }
 
 function formatFolio(index: number, total: number): string {
@@ -25,8 +35,11 @@ export function BookCard({
   totalCount,
   fontSize,
   isHighlighted,
+  skipTarget,
   onSelectReflection,
   onToggleHighlight,
+  onJumpTo,
+  onOpenJump,
 }: BookCardProps) {
   const estSeconds = Math.max(5, Math.round(card.wordCount / 3.2));
   const folio = formatFolio(displayIndex, totalCount);
@@ -35,7 +48,7 @@ export function BookCard({
     return (
       <article className="mx-auto w-full max-w-[38rem]">
         <div
-          className="rounded-xl border p-6"
+          className="rounded-xl border p-5 sm:p-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
@@ -66,7 +79,14 @@ export function BookCard({
               color: 'var(--text-muted)',
             }}
           >
-            <span className="folio-mono">{folio}</span>
+            <button
+              type="button"
+              onClick={onOpenJump}
+              className="folio-mono hover:underline"
+              aria-label="Open section jump menu"
+            >
+              {folio}
+            </button>
             <span className="inline-flex items-center gap-1">
               Swipe to continue
               <ChevronDown className="h-4 w-4" strokeWidth={1.5} />
@@ -81,7 +101,7 @@ export function BookCard({
     return (
       <article className="mx-auto w-full max-w-[38rem]">
         <div
-          className="rounded-xl border p-6"
+          className="rounded-xl border p-5 sm:p-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
@@ -136,14 +156,21 @@ export function BookCard({
           ) : null}
 
           <div
-            className="mt-6 flex items-center justify-between border-t pt-4 text-xs"
+            className="mt-6 flex items-center justify-between gap-3 border-t pt-4 text-xs"
             style={{
               borderColor: 'var(--border-subtle)',
               color: 'var(--text-muted)',
             }}
           >
             <span className="truncate">{card.chapterTitle}</span>
-            <span className="folio-mono shrink-0">{folio}</span>
+            <button
+              type="button"
+              onClick={onOpenJump}
+              className="folio-mono shrink-0 hover:underline"
+              aria-label="Open section jump menu"
+            >
+              {folio}
+            </button>
           </div>
         </div>
       </article>
@@ -152,13 +179,16 @@ export function BookCard({
 
   return (
     <article className="mx-auto w-full max-w-[38rem]">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <p
-          className="truncate text-[13px] font-medium"
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onOpenJump}
+          className="truncate text-left text-[13px] font-medium transition-opacity active:opacity-75"
           style={{ color: 'var(--text-muted)' }}
+          aria-label={`Section ${card.chapterTitle}. Tap to jump sections`}
         >
           {card.chapterTitle}
-        </p>
+        </button>
 
         {isHighlighted ? (
           <button
@@ -183,23 +213,50 @@ export function BookCard({
         {card.text}
       </p>
 
+      {skipTarget && onJumpTo ? (
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={() => onJumpTo(skipTarget.index)}
+            className="inline-flex h-9 max-w-full items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <span className="truncate">Skip to {skipTarget.label}</span>
+            <ArrowRight
+              className="h-3.5 w-3.5 shrink-0"
+              strokeWidth={1.5}
+              style={{ color: 'var(--accent)' }}
+            />
+          </button>
+        </div>
+      ) : null}
+
       <footer
-        className="mt-7 flex items-center justify-between gap-3 border-t pt-4 text-xs"
+        className="mt-6 flex items-center justify-between gap-3 border-t pt-4 text-xs"
         style={{
           borderColor: 'var(--border-subtle)',
           color: 'var(--text-muted)',
         }}
       >
-        <div className="folio-mono flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onOpenJump}
+          className="folio-mono flex items-center gap-2.5 text-left transition-opacity active:opacity-75"
+          aria-label="Jump to card or chapter"
+        >
           <span>{folio}</span>
           <span aria-hidden="true">·</span>
           <span>{card.wordCount} words</span>
           <span aria-hidden="true">·</span>
           <span>{estSeconds}s</span>
-        </div>
+        </button>
 
         {displayIndex === 0 ? (
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex shrink-0 items-center gap-1">
             Swipe up
             <ChevronDown className="h-4 w-4" strokeWidth={1.5} />
           </span>

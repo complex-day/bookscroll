@@ -4,11 +4,13 @@ import {
   BookOpen,
   ChevronDown,
   Layers,
+  ListOrdered,
   Plus,
   SlidersHorizontal,
   Timer,
   X,
 } from 'lucide-react';
+import { JumpSheet } from './components/JumpSheet';
 import { LibrarySheet } from './components/LibrarySheet';
 import { SnapFeed } from './components/SnapFeed';
 import {
@@ -18,6 +20,7 @@ import {
 } from './components/SprintControl';
 import { UploadSheet } from './components/UploadSheet';
 import { createStarterBook } from './data/starterBook';
+import { extractChaptersIndex, findMainContentCardIndex } from './engine/chapters';
 import {
   createDefaultStats,
   deleteBook,
@@ -49,6 +52,7 @@ export function App() {
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [jumpOpen, setJumpOpen] = useState(false);
   const [sprintMenuOpen, setSprintMenuOpen] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
 
@@ -131,6 +135,23 @@ export function App() {
     return allCards;
   }, [allCards, prefs.readingMode]);
 
+  const chapters = useMemo(() => extractChaptersIndex(visibleCards), [visibleCards]);
+
+  const mainContentIndex = useMemo(
+    () => findMainContentCardIndex(visibleCards),
+    [visibleCards],
+  );
+
+  const skipTarget = useMemo(() => {
+    if (mainContentIndex === null) return null;
+    const targetCard = visibleCards[mainContentIndex];
+    if (!targetCard) return null;
+    return {
+      index: mainContentIndex,
+      label: targetCard.chapterTitle,
+    };
+  }, [mainContentIndex, visibleCards]);
+
   const highlightedCardIds = useMemo(
     () => new Set(highlights.map((h) => h.cardId)),
     [highlights],
@@ -173,6 +194,27 @@ export function App() {
         if (nextIdx > 0) {
           void recordCardRead().then((nextStats) => setStats(nextStats));
         }
+      }
+    },
+    [activeBook, visibleCards],
+  );
+
+  const handleJumpToIndex = useCallback(
+    (targetIdx: number) => {
+      if (visibleCards.length === 0) return;
+      const clamped = Math.max(0, Math.min(targetIdx, visibleCards.length - 1));
+      setActiveIndex(clamped);
+      setJumpNonce((n) => n + 1);
+      const card = visibleCards[clamped];
+      if (activeBook && card) {
+        void updateBookProgress(activeBook.id, card.index);
+        setBooks((prev) =>
+          prev.map((b) =>
+            b.id === activeBook.id
+              ? { ...b, currentCardIndex: card.index, lastReadAt: Date.now() }
+              : b,
+          ),
+        );
       }
     },
     [activeBook, visibleCards],
@@ -263,19 +305,19 @@ export function App() {
 
   return (
     <div
-      className="relative h-[100dvh] w-full overflow-hidden select-none"
+      className="flex h-[100dvh] w-full flex-col overflow-hidden select-none"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
       {/* Top quiet editorial header */}
       <header
-        className="safe-top pointer-events-none fixed inset-x-0 top-0 z-20 px-6 pb-2"
+        className="safe-top shrink-0 px-5 pb-2 sm:px-8"
         style={{ backgroundColor: 'var(--bg-canvas)' }}
       >
-        <div className="mx-auto flex max-w-[38rem] items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-[38rem] items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setLibraryOpen(true)}
-            className="pointer-events-auto flex h-10 min-w-0 items-center gap-2 rounded-lg pr-2 text-left transition-[opacity,transform] duration-150 ease-out active:opacity-75"
+            className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 text-left transition-[opacity,transform] duration-150 ease-out active:opacity-75"
             aria-label="Open library and settings"
           >
             <BookOpen
@@ -293,20 +335,37 @@ export function App() {
             />
           </button>
 
-          <button
-            type="button"
-            onClick={handleToggleReadingMode}
-            className="pointer-events-auto flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98]"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
-            aria-label={`Reading mode: ${prefs.readingMode === 'flow' ? 'Flow' : 'Study'}. Tap to switch`}
-          >
-            <Layers className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-            <span>{prefs.readingMode === 'flow' ? 'Flow' : 'Study'}</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setJumpOpen(true)}
+              className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-secondary)',
+              }}
+              aria-label="Jump to chapter or card"
+            >
+              <ListOrdered className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>Jump</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleReadingMode}
+              className="flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-secondary)',
+              }}
+              aria-label={`Reading mode: ${prefs.readingMode === 'flow' ? 'Flow' : 'Study'}. Tap to switch`}
+            >
+              <Layers className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>{prefs.readingMode === 'flow' ? 'Flow' : 'Study'}</span>
+            </button>
+          </div>
         </div>
 
         {/* GPU-composited progress hairline */}
@@ -333,179 +392,197 @@ export function App() {
       </header>
 
       {/* Full-width Open Page Virtualized Snap Feed */}
-      <SnapFeed
-        bookTitle={activeBook?.title ?? 'Bookscroll'}
-        cards={visibleCards}
-        activeIndex={activeIndex}
-        jumpNonce={jumpNonce}
-        fontSize={prefs.fontSize}
-        highlightedIds={highlightedCardIds}
-        onActiveIndexChange={handleActiveIndexChange}
-        onSelectReflection={handleSelectReflection}
-        onToggleHighlight={handleToggleHighlight}
-      />
+      <div className="relative min-h-0 flex-1">
+        <SnapFeed
+          bookTitle={activeBook?.title ?? 'Bookscroll'}
+          cards={visibleCards}
+          activeIndex={activeIndex}
+          jumpNonce={jumpNonce}
+          fontSize={prefs.fontSize}
+          highlightedIds={highlightedCardIds}
+          skipTarget={skipTarget}
+          onActiveIndexChange={handleActiveIndexChange}
+          onSelectReflection={handleSelectReflection}
+          onToggleHighlight={handleToggleHighlight}
+          onJumpTo={handleJumpToIndex}
+          onOpenJump={() => setJumpOpen(true)}
+        />
+      </div>
 
       {/* Quiet Bottom Reading Dock */}
-      <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col">
-        <div className="px-4">
-          <SprintDurationMenu
-            open={sprintMenuOpen}
-            onClose={() => setSprintMenuOpen(false)}
-            onSelectMinutes={sprint.startSprint}
-          />
+      <div className="relative shrink-0">
+        {(sprintMenuOpen || displayMenuOpen) ? (
+          <div className="absolute inset-x-0 bottom-full z-30 px-4 pb-2">
+            <SprintDurationMenu
+              open={sprintMenuOpen}
+              onClose={() => setSprintMenuOpen(false)}
+              onSelectMinutes={sprint.startSprint}
+            />
 
-          {displayMenuOpen ? (
-            <div
-              className="mx-auto mb-2 flex w-full max-w-[38rem] flex-col gap-3 rounded-xl border p-4"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-              }}
-              role="region"
-              aria-label="Display settings"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                  Display
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setDisplayMenuOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg"
-                  style={{ color: 'var(--text-muted)' }}
-                  aria-label="Close display settings"
-                >
-                  <X className="h-4 w-4" strokeWidth={1.5} />
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex gap-1.5">
-                  {(['system', 'dark', 'paper'] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => updatePrefs((p) => ({ ...p, theme: t }))}
-                      className="h-9 rounded-lg border px-3 text-xs font-medium transition-[background-color,border-color] duration-150 ease-out"
-                      style={{
-                        borderColor:
-                          prefs.theme === t ? 'var(--accent)' : 'var(--border-subtle)',
-                        backgroundColor:
-                          prefs.theme === t ? 'var(--bg-raised)' : 'transparent',
-                      }}
-                    >
-                      {THEME_LABEL[t]}
-                    </button>
-                  ))}
+            {displayMenuOpen ? (
+              <div
+                className="mx-auto flex w-full max-w-[38rem] flex-col gap-3 rounded-xl border p-4 shadow-lg"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                role="region"
+                aria-label="Display settings"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                    Display
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMenuOpen(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg"
+                    style={{ color: 'var(--text-muted)' }}
+                    aria-label="Close display settings"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
                 </div>
-                <div className="flex gap-1.5">
-                  {(['sm', 'md', 'lg'] as const).map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => updatePrefs((p) => ({ ...p, fontSize: size }))}
-                      className="folio-mono h-9 min-w-9 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color] duration-150 ease-out"
-                      style={{
-                        borderColor:
-                          prefs.fontSize === size ? 'var(--accent)' : 'var(--border-subtle)',
-                        backgroundColor:
-                          prefs.fontSize === size ? 'var(--bg-raised)' : 'transparent',
-                      }}
-                    >
-                      {FONT_SIZE_LABEL[size]}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex gap-1.5">
+                    {(['system', 'dark', 'paper'] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => updatePrefs((p) => ({ ...p, theme: t }))}
+                        className="h-9 rounded-lg border px-3 text-xs font-medium transition-[background-color,border-color] duration-150 ease-out"
+                        style={{
+                          borderColor:
+                            prefs.theme === t ? 'var(--accent)' : 'var(--border-subtle)',
+                          backgroundColor:
+                            prefs.theme === t ? 'var(--bg-raised)' : 'transparent',
+                        }}
+                      >
+                        {THEME_LABEL[t]}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5">
+                    {(['sm', 'md', 'lg'] as const).map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => updatePrefs((p) => ({ ...p, fontSize: size }))}
+                        className="folio-mono h-9 min-w-9 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color] duration-150 ease-out"
+                        style={{
+                          borderColor:
+                            prefs.fontSize === size ? 'var(--accent)' : 'var(--border-subtle)',
+                          backgroundColor:
+                            prefs.fontSize === size ? 'var(--bg-raised)' : 'transparent',
+                        }}
+                      >
+                        {FONT_SIZE_LABEL[size]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <nav
-          className="safe-bottom border-t px-4 pt-2"
+          className="safe-bottom border-t px-3 pt-1.5 sm:px-5"
           style={{
             backgroundColor: 'var(--bg-canvas)',
             borderColor: 'var(--border-subtle)',
           }}
           aria-label="Reading controls"
         >
-        <div className="mx-auto grid max-w-[38rem] grid-cols-4 gap-2">
-          <button
-            type="button"
-            disabled={!currentCard || currentCard.type !== 'paragraph'}
-            onClick={() => currentCard && void handleToggleHighlight(currentCard)}
-            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] disabled:opacity-40"
-            style={{
-              backgroundColor: isCurrentHighlighted ? 'var(--accent-soft)' : 'transparent',
-              color: isCurrentHighlighted ? 'var(--accent)' : 'var(--text-secondary)',
-            }}
-            aria-label={isCurrentHighlighted ? 'Remove bookmark' : 'Bookmark passage'}
-            aria-pressed={isCurrentHighlighted}
-            title="Save passage (H)"
-          >
-            <Bookmark
-              className={`h-4 w-4 ${isCurrentHighlighted ? 'fill-current' : ''}`}
-              strokeWidth={1.5}
-            />
-            <span>{isCurrentHighlighted ? 'Saved' : 'Save'}</span>
-          </button>
+          <div className="mx-auto grid max-w-[38rem] grid-cols-4 gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              disabled={!currentCard || currentCard.type !== 'paragraph'}
+              onClick={() => currentCard && void handleToggleHighlight(currentCard)}
+              className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] disabled:opacity-40"
+              style={{
+                backgroundColor: isCurrentHighlighted ? 'var(--accent-soft)' : 'transparent',
+                color: isCurrentHighlighted ? 'var(--accent)' : 'var(--text-secondary)',
+              }}
+              aria-label={isCurrentHighlighted ? 'Remove bookmark' : 'Bookmark passage'}
+              aria-pressed={isCurrentHighlighted}
+              title="Save passage (H)"
+            >
+              <Bookmark
+                className={`h-4 w-4 shrink-0 ${isCurrentHighlighted ? 'fill-current' : ''}`}
+                strokeWidth={1.5}
+              />
+              <span>{isCurrentHighlighted ? 'Saved' : 'Save'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSprintMenuOpen(false);
-              setDisplayMenuOpen((open) => !open);
-            }}
-            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
-            style={{
-              backgroundColor: displayMenuOpen ? 'var(--bg-raised)' : 'transparent',
-              color: displayMenuOpen ? 'var(--text-primary)' : 'var(--text-secondary)',
-            }}
-            aria-label="Theme and text size"
-            aria-expanded={displayMenuOpen}
-          >
-            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
-            <span>Display</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSprintMenuOpen(false);
+                setDisplayMenuOpen((open) => !open);
+              }}
+              className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
+              style={{
+                backgroundColor: displayMenuOpen ? 'var(--bg-raised)' : 'transparent',
+                color: displayMenuOpen ? 'var(--text-primary)' : 'var(--text-secondary)',
+              }}
+              aria-label="Theme and text size"
+              aria-expanded={displayMenuOpen}
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>Display</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setDisplayMenuOpen(false);
-              setSprintMenuOpen((open) => !open);
-            }}
-            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
-            style={{
-              backgroundColor:
-                sprint.secondsLeft !== null || sprintMenuOpen
-                  ? 'var(--bg-raised)'
-                  : 'transparent',
-              color:
-                sprint.secondsLeft !== null ? 'var(--accent)' : 'var(--text-secondary)',
-            }}
-            aria-label="Start wait sprint timer"
-            aria-expanded={sprintMenuOpen}
-          >
-            <Timer className="h-4 w-4" strokeWidth={1.5} />
-            <span>Sprint</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDisplayMenuOpen(false);
+                setSprintMenuOpen((open) => !open);
+              }}
+              className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
+              style={{
+                backgroundColor:
+                  sprint.secondsLeft !== null || sprintMenuOpen
+                    ? 'var(--bg-raised)'
+                    : 'transparent',
+                color:
+                  sprint.secondsLeft !== null ? 'var(--accent)' : 'var(--text-secondary)',
+              }}
+              aria-label="Start wait sprint timer"
+              aria-expanded={sprintMenuOpen}
+            >
+              <Timer className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>Sprint</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setDisplayMenuOpen(false);
-              setSprintMenuOpen(false);
-              setUploadOpen(true);
-            }}
-            className="flex h-11 items-center justify-center gap-2 rounded-lg text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
-            style={{ color: 'var(--text-secondary)' }}
-            aria-label="Add book from phone or paste text"
-          >
-            <Plus className="h-4 w-4" strokeWidth={1.5} />
-            <span>Add</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDisplayMenuOpen(false);
+                setSprintMenuOpen(false);
+                setUploadOpen(true);
+              }}
+              className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
+              style={{ color: 'var(--text-secondary)' }}
+              aria-label="Add book from phone or paste text"
+            >
+              <Plus className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>Add</span>
+            </button>
+          </div>
         </nav>
       </div>
+
+      <JumpSheet
+        open={jumpOpen}
+        bookTitle={activeBook?.title ?? 'Book'}
+        cards={visibleCards}
+        chapters={chapters}
+        activeIndex={activeIndex}
+        mainContentIndex={mainContentIndex}
+        onClose={() => setJumpOpen(false)}
+        onJumpToIndex={handleJumpToIndex}
+      />
 
       <UploadSheet
         open={uploadOpen}
