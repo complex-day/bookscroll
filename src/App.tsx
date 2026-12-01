@@ -35,6 +35,7 @@ import {
   toggleHighlight,
   updateBookProgress,
   updateCardSelection,
+  updateHighlightNote,
 } from './storage/db';
 import { applyThemeToDocument, loadPrefs, savePrefs } from './storage/prefs';
 import type { Book, Highlight, ReadingStats, ScrollCard, UserPrefs } from './types';
@@ -260,6 +261,19 @@ export function App() {
     setHighlights((prev) => prev.filter((item) => item.id !== hl.id));
   }, []);
 
+  const handleUpdateHighlightNote = useCallback(async (highlightId: string, note: string) => {
+    await updateHighlightNote(highlightId, note);
+    const trimmed = note.trim();
+    setHighlights((prev) =>
+      prev.map((item) => {
+        if (item.id !== highlightId) return item;
+        if (trimmed) return { ...item, note: trimmed };
+        const { note: _removed, ...rest } = item;
+        return rest;
+      }),
+    );
+  }, []);
+
   const handleBookCreated = useCallback(
     (book: Book, cards: ScrollCard[]) => {
       setBooks((prev) => [book, ...prev.filter((b) => b.id !== book.id)]);
@@ -270,6 +284,17 @@ export function App() {
       updatePrefs((prev) => ({ ...prev, activeBookId: book.id }));
     },
     [updatePrefs],
+  );
+
+  const handleAddSampleBook = useCallback(
+    async (sampleId: string) => {
+      const { buildSampleBook } = await import('./data/sampleBooks');
+      const built = buildSampleBook(sampleId);
+      if (!built) return;
+      await saveBookWithCards(built.book, built.cards);
+      handleBookCreated(built.book, built.cards);
+    },
+    [handleBookCreated],
   );
 
   const handleSelectBook = useCallback(
@@ -599,8 +624,10 @@ export function App() {
         prefs={prefs}
         onClose={() => setLibraryOpen(false)}
         onSelectBook={(id) => void handleSelectBook(id)}
+        onAddSampleBook={handleAddSampleBook}
         onDeleteBook={(id) => void handleDeleteBook(id)}
         onRemoveHighlight={(hl) => void handleRemoveHighlight(hl)}
+        onUpdateHighlightNote={handleUpdateHighlightNote}
         onOpenUpload={() => setUploadOpen(true)}
         onUpdatePrefs={updatePrefs}
         onBackupRestored={async () => {

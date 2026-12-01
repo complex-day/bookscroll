@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Download,
+  PenLine,
   Plus,
   Trash2,
   Upload,
@@ -12,6 +13,32 @@ import { exportLibraryBackup, importLibraryBackup } from '../storage/backup';
 import type { Book, Highlight, ReadingStats, UserPrefs } from '../types';
 import { FONT_SIZE_LABEL, THEME_LABEL } from '../utils/themeTokens';
 import { BottomSheet } from './BottomSheet';
+
+const SAMPLE_CATALOG: Array<{
+  id: string;
+  title: string;
+  author: string;
+  tagline: string;
+}> = [
+  {
+    id: 'sample-meditations',
+    title: 'Meditations (Selections)',
+    author: 'Marcus Aurelius',
+    tagline: 'Stoic notes on clarity, patience, and self-command',
+  },
+  {
+    id: 'sample-art-of-war',
+    title: 'The Art of War (Selections)',
+    author: 'Sun Tzu',
+    tagline: 'Timeless strategy on preparation, timing, and leverage',
+  },
+  {
+    id: 'sample-as-a-man-thinketh',
+    title: 'As a Man Thinketh (Selections)',
+    author: 'James Allen',
+    tagline: 'Short reflections on how attention shapes character',
+  },
+];
 
 interface LibrarySheetProps {
   open: boolean;
@@ -22,8 +49,10 @@ interface LibrarySheetProps {
   prefs: UserPrefs;
   onClose: () => void;
   onSelectBook: (bookId: string) => void;
+  onAddSampleBook: (sampleId: string) => Promise<void>;
   onDeleteBook: (bookId: string) => void;
   onRemoveHighlight: (highlight: Highlight) => void;
+  onUpdateHighlightNote: (highlightId: string, note: string) => Promise<void>;
   onOpenUpload: () => void;
   onUpdatePrefs: (updater: (prev: UserPrefs) => UserPrefs) => void;
   onBackupRestored: () => Promise<void>;
@@ -38,15 +67,21 @@ export function LibrarySheet({
   prefs,
   onClose,
   onSelectBook,
+  onAddSampleBook,
   onDeleteBook,
   onRemoveHighlight,
+  onUpdateHighlightNote,
   onOpenUpload,
   onUpdatePrefs,
   onBackupRestored,
 }: LibrarySheetProps) {
   const [tab, setTab] = useState<'books' | 'highlights' | 'settings'>('books');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [addingSampleId, setAddingSampleId] = useState<string | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
   const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedHighlightId, setCopiedHighlightId] = useState<string | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
 
@@ -60,7 +95,8 @@ export function LibrarySheet({
     if (highlights.length === 0) return;
     const lines = highlights.map((h) => {
       const title = bookMap.get(h.bookId)?.title ?? 'Bookscroll';
-      return `- **${title}**: "${h.text}"`;
+      const base = `- **${title}**: "${h.text}"`;
+      return h.note ? `${base}\n  - Note: ${h.note}` : base;
     });
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -69,6 +105,26 @@ export function LibrarySheet({
     } catch {
       setBackupError('Clipboard permission denied');
     }
+  };
+
+  const handleCopySingleHighlight = async (hl: Highlight) => {
+    const title = bookMap.get(hl.bookId)?.title ?? 'Bookscroll';
+    const text = hl.note
+      ? `"${hl.text}" — ${title}\nNote: ${hl.note}`
+      : `"${hl.text}" — ${title}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedHighlightId(hl.id);
+      setTimeout(() => setCopiedHighlightId(null), 1800);
+    } catch {
+      // Ignore clipboard denials silently.
+    }
+  };
+
+  const handleSaveNote = async (highlightId: string) => {
+    await onUpdateHighlightNote(highlightId, noteDraft);
+    setEditingNoteId(null);
+    setNoteDraft('');
   };
 
   const handleExportJson = async () => {
@@ -127,6 +183,7 @@ export function LibrarySheet({
             onClick={() => {
               setTab(id);
               setConfirmDeleteId(null);
+              setEditingNoteId(null);
             }}
             className="h-9 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out"
             style={{
@@ -140,102 +197,171 @@ export function LibrarySheet({
       </div>
 
       {tab === 'books' ? (
-        <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenUpload();
-            }}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[opacity,transform] duration-150 ease-out active:scale-[0.98]"
-            style={{
-              backgroundColor: 'var(--accent)',
-              color: 'var(--accent-contrast)',
-            }}
-          >
-            <Plus className="h-4 w-4" strokeWidth={1.5} />
-            <span>Add book</span>
-          </button>
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenUpload();
+              }}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[opacity,transform] duration-150 ease-out active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--accent)',
+                color: 'var(--accent-contrast)',
+              }}
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.5} />
+              <span>Add book</span>
+            </button>
 
-          <div className="flex flex-col gap-2">
-            {books.map((book) => {
-              const isActive = book.id === activeBookId;
-              const pct =
-                book.totalCards > 0
-                  ? Math.min(
-                      100,
-                      Math.round(((book.currentCardIndex + 1) / book.totalCards) * 100),
-                    )
-                  : 0;
-              const confirming = confirmDeleteId === book.id;
+            <div className="flex flex-col gap-2">
+              {books.map((book) => {
+                const isActive = book.id === activeBookId;
+                const pct =
+                  book.totalCards > 0
+                    ? Math.min(
+                        100,
+                        Math.round(((book.currentCardIndex + 1) / book.totalCards) * 100),
+                      )
+                    : 0;
+                const confirming = confirmDeleteId === book.id;
 
-              return (
-                <div
-                  key={book.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border p-4"
-                  style={{
-                    borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
-                    backgroundColor: isActive ? 'var(--bg-raised)' : 'transparent',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectBook(book.id);
-                      onClose();
+                return (
+                  <div
+                    key={book.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border p-4"
+                    style={{
+                      borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
+                      backgroundColor: isActive ? 'var(--bg-raised)' : 'transparent',
                     }}
-                    className="flex min-w-0 flex-1 flex-col items-start text-left"
                   >
-                    <div className="flex w-full items-center gap-2">
-                      <BookOpen
-                        className="h-4 w-4 shrink-0"
-                        strokeWidth={1.5}
-                        style={{ color: isActive ? 'var(--accent)' : 'var(--text-muted)' }}
-                      />
-                      <span className="truncate text-sm font-medium">{book.title}</span>
-                    </div>
-                    <div
-                      className="folio-mono mt-1 flex items-center gap-2 text-xs"
-                      style={{ color: 'var(--text-muted)' }}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectBook(book.id);
+                        onClose();
+                      }}
+                      className="flex min-w-0 flex-1 flex-col items-start text-left"
                     >
-                      <span>{book.sourceType.toUpperCase()}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{pct}%</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{book.totalCards} cards</span>
-                    </div>
-                  </button>
+                      <div className="flex w-full items-center gap-2">
+                        <BookOpen
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.5}
+                          style={{ color: isActive ? 'var(--accent)' : 'var(--text-muted)' }}
+                        />
+                        <span className="truncate text-sm font-medium">{book.title}</span>
+                      </div>
+                      <div
+                        className="folio-mono mt-1 flex items-center gap-2 text-xs"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <span>{book.sourceType.toUpperCase()}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{pct}%</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{book.totalCards} cards</span>
+                      </div>
+                    </button>
 
-                  {books.length > 1 ? (
-                    confirming ? (
+                    {books.length > 1 ? (
+                      confirming ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteBook(book.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="h-9 shrink-0 rounded-lg bg-red-600 px-3 text-xs font-medium text-white"
+                        >
+                          Delete
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(book.id)}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-muted)',
+                          }}
+                          aria-label={`Delete ${book.title}`}
+                        >
+                          <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                        </button>
+                      )
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Built-in Public-Domain Sample Classics */}
+          <div className="border-t pt-4" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="mb-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+              Sample classics (public domain)
+            </div>
+            <div className="flex flex-col gap-2">
+              {SAMPLE_CATALOG.map((sample) => {
+                const alreadyAdded = bookMap.has(sample.id);
+                const isAdding = addingSampleId === sample.id;
+
+                return (
+                  <div
+                    key={sample.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border p-3.5"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{sample.title}</div>
+                      <div className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>
+                        {sample.author} · {sample.tagline}
+                      </div>
+                    </div>
+
+                    {alreadyAdded ? (
                       <button
                         type="button"
                         onClick={() => {
-                          onDeleteBook(book.id);
-                          setConfirmDeleteId(null);
+                          onSelectBook(sample.id);
+                          onClose();
                         }}
-                        className="h-9 shrink-0 rounded-lg bg-red-600 px-3 text-xs font-medium text-white"
+                        className="h-9 shrink-0 rounded-lg border px-3 text-xs font-medium"
+                        style={{
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
                       >
-                        Delete
+                        Read
                       </button>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteId(book.id)}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
-                        style={{
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-muted)',
+                        disabled={isAdding}
+                        onClick={async () => {
+                          setAddingSampleId(sample.id);
+                          try {
+                            await onAddSampleBook(sample.id);
+                            onClose();
+                          } finally {
+                            setAddingSampleId(null);
+                          }
                         }}
-                        aria-label={`Delete ${book.title}`}
+                        className="h-9 shrink-0 rounded-lg border px-3 text-xs font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+                        style={{
+                          backgroundColor: 'var(--bg-raised)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
                       >
-                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                        {isAdding ? 'Adding…' : 'Add sample'}
                       </button>
-                    )
-                  ) : null}
-                </div>
-              );
-            })}
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : null}
@@ -266,32 +392,129 @@ export function LibrarySheet({
               No saved passages yet
             </p>
           ) : (
-            highlights.map((hl) => (
-              <div
-                key={hl.id}
-                className="rounded-xl border p-4"
-                style={{ borderColor: 'var(--border-subtle)' }}
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span
-                    className="truncate text-xs font-medium"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    {bookMap.get(hl.bookId)?.title ?? 'Saved passage'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveHighlight(hl)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg"
-                    style={{ color: 'var(--text-muted)' }}
-                    aria-label="Remove highlight"
-                  >
-                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                  </button>
+            highlights.map((hl) => {
+              const isEditing = editingNoteId === hl.id;
+              const isCopied = copiedHighlightId === hl.id;
+
+              return (
+                <div
+                  key={hl.id}
+                  className="rounded-xl border p-4"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span
+                      className="truncate text-xs font-medium"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {bookMap.get(hl.bookId)?.title ?? 'Saved passage'}
+                    </span>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopySingleHighlight(hl)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg"
+                        style={{ color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}
+                        aria-label="Copy quote"
+                        title="Copy quote"
+                      >
+                        {isCopied ? (
+                          <Check className="h-4 w-4" strokeWidth={1.5} />
+                        ) : (
+                          <Copy className="h-4 w-4" strokeWidth={1.5} />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isEditing) {
+                            setEditingNoteId(null);
+                            setNoteDraft('');
+                          } else {
+                            setEditingNoteId(hl.id);
+                            setNoteDraft(hl.note ?? '');
+                          }
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg"
+                        style={{
+                          color: hl.note || isEditing ? 'var(--accent)' : 'var(--text-muted)',
+                        }}
+                        aria-label={hl.note ? 'Edit note' : 'Add note'}
+                        title={hl.note ? 'Edit note' : 'Add note'}
+                      >
+                        <PenLine className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onRemoveHighlight(hl)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg"
+                        style={{ color: 'var(--text-muted)' }}
+                        aria-label="Remove highlight"
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="reading-serif text-[15px] leading-relaxed">{hl.text}</p>
+
+                  {hl.note && !isEditing ? (
+                    <p
+                      className="mt-3 border-l-2 pl-3 text-xs leading-relaxed"
+                      style={{
+                        borderColor: 'var(--accent)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {hl.note}
+                    </p>
+                  ) : null}
+
+                  {isEditing ? (
+                    <div className="mt-3 flex flex-col gap-2">
+                      <textarea
+                        rows={2}
+                        value={noteDraft}
+                        onChange={(e) => setNoteDraft(e.target.value)}
+                        placeholder="Quick note or takeaway"
+                        className="w-full rounded-lg border bg-transparent px-3 py-2 text-xs focus:outline-none"
+                        style={{ borderColor: 'var(--border-subtle)' }}
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingNoteId(null);
+                            setNoteDraft('');
+                          }}
+                          className="h-8 rounded-lg border px-3 text-xs font-medium"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveNote(hl.id)}
+                          className="h-8 rounded-lg px-3 text-xs font-medium"
+                          style={{
+                            backgroundColor: 'var(--accent)',
+                            color: 'var(--accent-contrast)',
+                          }}
+                        >
+                          Save note
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-                <p className="reading-serif text-[15px] leading-relaxed">{hl.text}</p>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       ) : null}

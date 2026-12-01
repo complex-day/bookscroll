@@ -205,6 +205,26 @@ export async function toggleHighlight(highlight: Highlight): Promise<boolean> {
   return true;
 }
 
+export async function updateHighlightNote(
+  highlightId: string,
+  note: string,
+): Promise<void> {
+  const db = await openDB();
+  const tx = db.transaction(STORE_HIGHLIGHTS, 'readwrite');
+  const store = tx.objectStore(STORE_HIGHLIGHTS);
+  const existing = (await reqToPromise(store.get(highlightId))) as Highlight | undefined;
+  if (existing) {
+    const trimmed = note.trim();
+    if (trimmed) {
+      existing.note = trimmed;
+    } else {
+      delete existing.note;
+    }
+    store.put(existing);
+  }
+  await txDone(tx);
+}
+
 export async function getReadingStats(): Promise<ReadingStats> {
   const db = await openDB();
   const tx = db.transaction(STORE_STATS, 'readonly');

@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
   Check,
   ChevronDown,
+  Copy,
   Flag,
   MessageSquare,
 } from 'lucide-react';
@@ -10,6 +12,7 @@ import type { FontSize, ScrollCard } from '../types';
 import { FONT_SIZE_CLASS } from '../utils/themeTokens';
 
 interface BookCardProps {
+  bookTitle: string;
   card: ScrollCard;
   displayIndex: number;
   totalCount: number;
@@ -30,6 +33,7 @@ function formatFolio(index: number, total: number): string {
 }
 
 export function BookCard({
+  bookTitle,
   card,
   displayIndex,
   totalCount,
@@ -41,8 +45,20 @@ export function BookCard({
   onJumpTo,
   onOpenJump,
 }: BookCardProps) {
+  const [copied, setCopied] = useState(false);
   const estSeconds = Math.max(5, Math.round(card.wordCount / 3.2));
   const folio = formatFolio(displayIndex, totalCount);
+
+  const handleCopyQuote = async () => {
+    const formatted = `"${card.text}" — ${bookTitle}`;
+    try {
+      await navigator.clipboard.writeText(formatted);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard denials silently on restricted contexts.
+    }
+  };
 
   if (card.type === 'milestone') {
     return (
@@ -179,32 +195,52 @@ export function BookCard({
 
   return (
     <article className="mx-auto w-full max-w-[38rem]">
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onOpenJump}
-          className="truncate text-left text-[13px] font-medium transition-opacity active:opacity-75"
+          className="min-w-0 truncate text-left text-[13px] font-medium transition-opacity active:opacity-75"
           style={{ color: 'var(--text-muted)' }}
           aria-label={`Section ${card.chapterTitle}. Tap to jump sections`}
         >
           {card.chapterTitle}
         </button>
 
-        {isHighlighted ? (
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onToggleHighlight(card)}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-[opacity,transform] duration-150 ease-out active:scale-[0.98]"
+            onClick={() => void handleCopyQuote()}
+            className="inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]"
             style={{
-              backgroundColor: 'var(--accent-soft)',
-              color: 'var(--accent)',
+              borderColor: 'var(--border-subtle)',
+              color: copied ? 'var(--accent)' : 'var(--text-muted)',
             }}
-            aria-label="Passage bookmarked. Tap to remove bookmark"
+            aria-label="Copy quote to clipboard"
           >
-            <Bookmark className="h-3.5 w-3.5 fill-current" strokeWidth={1.5} />
-            <span>Saved</span>
+            {copied ? (
+              <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
+            ) : (
+              <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+            <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
-        ) : null}
+
+          {isHighlighted ? (
+            <button
+              type="button"
+              onClick={() => onToggleHighlight(card)}
+              className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-[opacity,transform] duration-150 ease-out active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+              aria-label="Passage bookmarked. Tap to remove bookmark"
+            >
+              <Bookmark className="h-3.5 w-3.5 fill-current" strokeWidth={1.5} />
+              <span>Saved</span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <p
@@ -225,7 +261,7 @@ export function BookCard({
               color: 'var(--text-primary)',
             }}
           >
-            <span className="truncate">Skip to {skipTarget.label}</span>
+            <span className="truncate">Skip front matter → {skipTarget.label}</span>
             <ArrowRight
               className="h-3.5 w-3.5 shrink-0"
               strokeWidth={1.5}

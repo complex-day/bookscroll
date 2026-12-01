@@ -189,6 +189,7 @@ export function SnapFeed({
           >
             <div className="my-auto w-full">
               <BookCard
+                bookTitle={bookTitle}
                 card={card}
                 displayIndex={actualIndex}
                 totalCount={cards.length}

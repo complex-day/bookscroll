@@ -1,7 +1,8 @@
 import { normalizeText, splitIntoParagraphs } from '../engine/cleaner';
 import type { BookSourceType, ParsedBook, ParsedChapter } from '../types';
 
-const HEADING_RE = /^(?:#{1,3}\s+(.+)|((?:chapter|part|section)\s+\d+[^.\n]*))$/i;
+const HEADING_RE =
+  /^(?:#{1,3}\s+(.+)|((?:half[\s-]*title(?:\s+page)?|frontispiece|title\s*page|copyright(?:\s+page)?|dedication(?:\s+page)?|epigraph|table\s+of\s+contents|contents|index|foreword|preface|acknowledg?ments?|introduction|prologue|objectives?|learning\s+objectives?)|(?:chapter|part|book|unit|module|section|lesson)\s+(?:\d+|[ivxlcdm]+)\b[^.\n]*))$/i;
 
 export function parsePlainText(
   rawText: string,

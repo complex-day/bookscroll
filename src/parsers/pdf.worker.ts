@@ -17,7 +17,7 @@ interface TextContentItem {
 }
 
 const PDF_HEADING_RE =
-  /^(?:(?:table\s+of\s+contents|contents|index|preface|foreword|acknowledg?ments?|objectives?|learning\s+objectives?|copyright|dedication|introduction|prologue|epilogue|appendix|bibliography|glossary)|(?:chapter|part|unit|module|section|lesson)\s+(?:\d+|[ivxlcdm]+)\b.*)$/i;
+  /^(?:(?:half[\s-]*title(?:\s+page)?|frontispiece|title\s*page|table\s+of\s+contents|contents|index|preface|foreword|acknowledg?ments?|objectives?|learning\s+objectives?|copyright(?:\s+page)?|dedication(?:\s+page)?|epigraph|introduction|prologue|epilogue|appendix|bibliography|glossary)|(?:chapter|part|book|unit|module|section|lesson)\s+(?:\d+|[ivxlcdm]+)\b.*)$/i;
 
 function reconstructPageLines(items: unknown[]): string {
   const lines: string[] = [];
